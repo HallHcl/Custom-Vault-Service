@@ -22,6 +22,7 @@ import { useCreateResourceVersion, useResourceVersion } from "@/hooks/useResourc
 import { ImageDropzone, formatBytes } from "./components/ImageDropzone";
 import { AttachmentGallery } from "./components/AttachmentGallery";
 import { WordRichEditor } from "./components/WordRichEditor";
+import type { SheetData } from "./components/ExcelGridEditor";
 import { convertSheetRowsToMarkdown } from "./utils/markdownUtils";
 import type { ResourceType } from "@/types";
 import {
@@ -118,6 +119,8 @@ export default function ResourceFormPage({ mode: modeProp }: ResourceFormPagePro
   const [projectId, setProjectId] = useState<string | undefined>(undefined);
   const [category, setCategory] = useState("");
   const [content, setContent] = useState("");
+  const [editorMode, setEditorMode] = useState<"visual" | "markdown" | "excel">("visual");
+  const [loadedExcelSheets, setLoadedExcelSheets] = useState<SheetData[] | undefined>(undefined);
   const [externalUrl, setExternalUrl] = useState("");
   const [commitMessage, setCommitMessage] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FormFieldErrors>({});
@@ -145,6 +148,7 @@ export default function ResourceFormPage({ mode: modeProp }: ResourceFormPagePro
         const arrayBuffer = await file.arrayBuffer();
         const workbook = XLSX.read(arrayBuffer, { type: "array" });
         const sheetSections: string[] = [];
+        const parsedSheets: SheetData[] = [];
 
         for (const sheetName of workbook.SheetNames) {
           const sheet = workbook.Sheets[sheetName];
@@ -153,6 +157,11 @@ export default function ResourceFormPage({ mode: modeProp }: ResourceFormPagePro
             raw: false,
             defval: "",
           });
+          const strRows: string[][] = rows.map((r) =>
+            Array.isArray(r) ? r.map((c) => (c == null ? "" : String(c))) : []
+          );
+          parsedSheets.push({ name: sheetName, data: strRows });
+
           const sheetMarkdown = convertSheetRowsToMarkdown(rows);
           if (!sheetMarkdown.trim()) continue;
 
@@ -167,6 +176,11 @@ export default function ResourceFormPage({ mode: modeProp }: ResourceFormPagePro
         if (!text) {
           text = `*(Empty spreadsheet: ${file.name})*`;
         }
+
+        if (parsedSheets.length > 0) {
+          setLoadedExcelSheets(parsedSheets);
+          setEditorMode("excel");
+        }
       } else if (ext === ".csv") {
         try {
           const rawText = await file.text();
@@ -178,6 +192,12 @@ export default function ResourceFormPage({ mode: modeProp }: ResourceFormPagePro
             raw: false,
             defval: "",
           });
+          const strRows: string[][] = rows.map((r) =>
+            Array.isArray(r) ? r.map((c) => (c == null ? "" : String(c))) : []
+          );
+          setLoadedExcelSheets([{ name: "CSV", data: strRows }]);
+          setEditorMode("excel");
+
           const sheetMarkdown = convertSheetRowsToMarkdown(rows);
           text = sheetMarkdown || rawText;
         } catch {
@@ -614,6 +634,10 @@ export default function ResourceFormPage({ mode: modeProp }: ResourceFormPagePro
                   rows={8}
                   value={content}
                   onChange={setContent}
+                  initialMode={editorMode}
+                  onModeChange={setEditorMode}
+                  excelSheets={loadedExcelSheets}
+                  onExcelSheetsChange={setLoadedExcelSheets}
                   aria-invalid={!!fieldErrors.content}
                   aria-describedby={fieldErrors.content ? errorId("content") : undefined}
                   error={!!fieldErrors.content}
