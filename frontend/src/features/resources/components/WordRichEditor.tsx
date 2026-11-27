@@ -15,12 +15,18 @@ import {
   Table,
   Plus,
   FileText,
+  FileSpreadsheet,
   Code2,
   ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { htmlToMarkdown, markdownToHtml } from "../utils/markdownUtils";
+import {
+  ExcelGridEditor,
+  markdownToSheets,
+  type SheetData,
+} from "./ExcelGridEditor";
 
 export interface WordRichEditorProps {
   id?: string;
@@ -34,6 +40,10 @@ export interface WordRichEditorProps {
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
   disabled?: boolean;
+  initialMode?: "visual" | "markdown" | "excel";
+  onModeChange?: (mode: "visual" | "markdown" | "excel") => void;
+  excelSheets?: SheetData[];
+  onExcelSheetsChange?: (sheets: SheetData[]) => void;
 }
 
 export type TextSizeOption = "14px" | "12px" | "18px" | "24px" | "32px";
@@ -61,8 +71,18 @@ export const WordRichEditor: React.FC<WordRichEditorProps> = ({
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
   disabled = false,
+  initialMode,
+  onModeChange,
+  excelSheets: externalExcelSheets,
+  onExcelSheetsChange,
 }) => {
-  const [mode, setMode] = useState<"visual" | "markdown">("visual");
+  const [mode, setMode] = useState<"visual" | "markdown" | "excel">(initialMode || "visual");
+  const [excelSheets, setExcelSheets] = useState<SheetData[]>(() => {
+    if (externalExcelSheets && externalExcelSheets.length > 0) {
+      return externalExcelSheets;
+    }
+    return markdownToSheets(value);
+  });
   const [currentSize, setCurrentSize] = useState<TextSizeOption>("14px");
   const [styleDropdownOpen, setStyleDropdownOpen] = useState(false);
   const [tableDropdownOpen, setTableDropdownOpen] = useState(false);
@@ -991,20 +1011,45 @@ export const WordRichEditor: React.FC<WordRichEditorProps> = ({
     }
   };
 
+  // Sync initialMode if updated externally
+  useEffect(() => {
+    if (initialMode && initialMode !== mode) {
+      setMode(initialMode);
+    }
+  }, [initialMode]);
+
+  // Sync externalExcelSheets if provided
+  useEffect(() => {
+    if (externalExcelSheets && externalExcelSheets.length > 0) {
+      setExcelSheets(externalExcelSheets);
+    }
+  }, [externalExcelSheets]);
+
   // Toggle mode with content sync
-  const switchMode = (newMode: "visual" | "markdown") => {
+  const switchMode = (newMode: "visual" | "markdown" | "excel") => {
     if (newMode === mode) return;
+
     if (newMode === "markdown") {
-      if (visualRef.current) {
+      if (mode === "visual" && visualRef.current) {
         const md = htmlToMarkdown(visualRef.current.innerHTML);
         onChange(md);
       }
-    } else {
+    } else if (newMode === "visual") {
       if (visualRef.current) {
         visualRef.current.innerHTML = markdownToHtml(value);
       }
+    } else if (newMode === "excel") {
+      // If switching to excel and sheets are empty, try parse markdown tables into sheets
+      if (excelSheets.length === 1 && excelSheets[0].data.every(r => r.every(c => !c.trim()))) {
+        const parsed = markdownToSheets(value);
+        setExcelSheets(parsed);
+      }
     }
+
     setMode(newMode);
+    if (onModeChange) {
+      onModeChange(newMode);
+    }
   };
 
   // Stats calculation
@@ -1571,7 +1616,7 @@ export const WordRichEditor: React.FC<WordRichEditorProps> = ({
           </Button>
         </div>
 
-        {/* View Mode Switcher: Visual (Word) vs Markdown */}
+        {/* View Mode Switcher: Visual (Word) vs Excel vs Markdown */}
         <div className="flex items-center rounded-md border border-border/80 bg-background/80 p-0.5">
           <Button
             type="button"
@@ -1587,6 +1632,21 @@ export const WordRichEditor: React.FC<WordRichEditorProps> = ({
           >
             <FileText className="h-3 w-3" />
             Word
+          </Button>
+          <Button
+            type="button"
+            variant={mode === "excel" ? "secondary" : "ghost"}
+            size="sm"
+            onMouseDown={(e) => e.preventDefault()}
+            className={cn(
+              "h-6 px-2 text-[11px] font-medium gap-1 rounded-sm",
+              mode === "excel" && "bg-primary/10 text-primary hover:bg-primary/15 font-semibold"
+            )}
+            onClick={() => switchMode("excel")}
+            title="Excel Spreadsheet Mode"
+          >
+            <FileSpreadsheet className="h-3 w-3" />
+            Excel
           </Button>
           <Button
             type="button"
@@ -1608,6 +1668,24 @@ export const WordRichEditor: React.FC<WordRichEditorProps> = ({
 
       {/* Editor Body */}
       <div className="relative">
+        {/* Excel Mode Component */}
+        {mode === "excel" && (
+          <div className="p-2 bg-muted/10">
+            <ExcelGridEditor
+              initialSheets={excelSheets}
+              disabled={disabled}
+              onChange={(sheets, md) => {
+                setExcelSheets(sheets);
+                if (onExcelSheetsChange) {
+                  onExcelSheetsChange(sheets);
+                }
+                onChange(md);
+                pushHistory(md);
+              }}
+            />
+          </div>
+        )}
+
         {/* Visual Word Mode Canvas */}
         <div
           ref={visualRef}
@@ -1644,7 +1722,7 @@ export const WordRichEditor: React.FC<WordRichEditorProps> = ({
           aria-describedby={ariaDescribedBy}
           className={cn(
             "w-full resize-y bg-transparent px-4 py-3 font-mono text-xs text-foreground focus:outline-none",
-            mode === "visual" && "sr-only"
+            mode !== "markdown" && "sr-only"
           )}
         />
       </div>
@@ -1657,9 +1735,19 @@ export const WordRichEditor: React.FC<WordRichEditorProps> = ({
           <span>{charCount} characters</span>
         </div>
         <div className="flex items-center gap-2">
-          <span>{mode === "visual" ? "Word Visual Mode" : "Markdown Mode"}</span>
+          <span>
+            {mode === "visual"
+              ? "Word Visual Mode"
+              : mode === "excel"
+                ? "Excel Spreadsheet Mode"
+                : "Markdown Mode"}
+          </span>
           <span className="hidden sm:inline text-muted-foreground/60">
-            {mode === "visual" ? "(คลุมดำเพื่อปรับขนาดเฉพาะคำได้)" : "(Direct Markdown edit)"}
+            {mode === "visual"
+              ? "(คลุมดำเพื่อปรับขนาดเฉพาะคำได้)"
+              : mode === "excel"
+                ? "(ตารางสเปรดชีตแบบหลายชีต)"
+                : "(Direct Markdown edit)"}
           </span>
         </div>
       </div>

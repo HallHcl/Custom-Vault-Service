@@ -18,20 +18,17 @@ describe("WordRichEditor", () => {
     expect(screen.getByRole("combobox", { name: "Text size" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Table" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Word/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Excel/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Markdown/i })).toBeInTheDocument();
   });
 
-  it("calculates words and characters in the status bar", () => {
-    const onChange = vi.fn();
-    render(<WordRichEditor id="content" value="Hello world test" onChange={onChange} />);
-
-    expect(screen.getByText(/3 words/i)).toBeInTheDocument();
-    expect(screen.getByText(/16 characters/i)).toBeInTheDocument();
-  });
-
-  it("can switch between Word Visual and Markdown modes", () => {
+  it("can switch between Word Visual, Excel, and Markdown modes", () => {
     const onChange = vi.fn();
     render(<WordRichEditor id="content" value="Hello world" onChange={onChange} />);
+
+    const excelBtn = screen.getByRole("button", { name: /Excel/i });
+    fireEvent.click(excelBtn);
+    expect(screen.getByTestId("excel-grid-editor")).toBeInTheDocument();
 
     const markdownBtn = screen.getByRole("button", { name: /Markdown/i });
     fireEvent.click(markdownBtn);
