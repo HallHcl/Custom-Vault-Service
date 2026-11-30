@@ -44,6 +44,10 @@ components:
           enum:
             - light
             - dark
+        filter_preferences:
+          type: object
+          additionalProperties:
+            nullable: true
       required:
         - id
         - username
@@ -427,6 +431,18 @@ components:
           type: string
           nullable: true
         encrypted_password:
+          type: string
+          nullable: true
+        cpu:
+          type: string
+          nullable: true
+        memory:
+          type: string
+          nullable: true
+        disk:
+          type: string
+          nullable: true
+        os:
           type: string
           nullable: true
       required:
@@ -1557,7 +1573,7 @@ paths:
       tags:
         - Auth
       operationId: updateCurrentUser
-      summary: Update the authenticated user's own preferences (theme)
+      summary: Update the authenticated user's own preferences (theme, filters)
       security:
         - bearerAuth: []
       requestBody:
@@ -1572,8 +1588,10 @@ paths:
                   enum:
                     - light
                     - dark
-              required:
-                - theme_preference
+                filter_preferences:
+                  type: object
+                  additionalProperties:
+                    nullable: true
       responses:
         "200":
           description: Updated user
@@ -2996,6 +3014,18 @@ paths:
                   type: string
                 password:
                   type: string
+                cpu:
+                  type: string
+                  maxLength: 100
+                memory:
+                  type: string
+                  maxLength: 100
+                disk:
+                  type: string
+                  maxLength: 255
+                os:
+                  type: string
+                  maxLength: 150
                 notes:
                   type: string
               required:
@@ -3153,6 +3183,22 @@ paths:
                   type: string
                 password:
                   type: string
+                cpu:
+                  type: string
+                  nullable: true
+                  maxLength: 100
+                memory:
+                  type: string
+                  nullable: true
+                  maxLength: 100
+                disk:
+                  type: string
+                  nullable: true
+                  maxLength: 255
+                os:
+                  type: string
+                  nullable: true
+                  maxLength: 150
                 notes:
                   type: string
                 updated_at:

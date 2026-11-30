@@ -69,7 +69,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Update the authenticated user's own preferences (theme) */
+        /** Update the authenticated user's own preferences (theme, filters) */
         patch: operations["updateCurrentUser"];
         trace?: never;
     };
@@ -888,6 +888,9 @@ export interface components {
             roles: string[];
             /** @enum {string} */
             theme_preference?: "light" | "dark";
+            filter_preferences?: {
+                [key: string]: unknown;
+            };
         };
         ErrorResponse: {
             error: {
@@ -1039,6 +1042,10 @@ export interface components {
             username: string | null;
             password: string | null;
             encrypted_password?: string | null;
+            cpu?: string | null;
+            memory?: string | null;
+            disk?: string | null;
+            os?: string | null;
         };
         /** @enum {string|null} */
         ServiceType: "application" | "database" | "proxy" | "monitoring" | "repository" | "metrics" | "jump_host" | "other" | null;
@@ -1567,7 +1574,10 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    theme_preference: "light" | "dark";
+                    theme_preference?: "light" | "dark";
+                    filter_preferences?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -2929,6 +2939,10 @@ export interface operations {
                     monitoring_url?: string;
                     username?: string;
                     password?: string;
+                    cpu?: string;
+                    memory?: string;
+                    disk?: string;
+                    os?: string;
                     notes?: string;
                 };
             };
@@ -3125,6 +3139,10 @@ export interface operations {
                     monitoring_url?: string;
                     username?: string;
                     password?: string;
+                    cpu?: string | null;
+                    memory?: string | null;
+                    disk?: string | null;
+                    os?: string | null;
                     notes?: string;
                     updated_at: string;
                 };

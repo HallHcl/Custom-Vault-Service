@@ -52,6 +52,10 @@ interface ServerInput {
   monitoring_url?: string;
   username?: string;
   password?: string;
+  cpu?: string | null;
+  memory?: string | null;
+  disk?: string | null;
+  os?: string | null;
   notes?: string;
 }
 
@@ -70,6 +74,10 @@ interface FieldErrors {
   monitoring_url?: string;
   username?: string;
   password?: string;
+  cpu?: string;
+  memory?: string;
+  disk?: string;
+  os?: string;
   notes?: string;
 }
 
@@ -91,6 +99,10 @@ const EDITABLE_FIELDS = [
   "monitoring_url",
   "username",
   "password",
+  "cpu",
+  "memory",
+  "disk",
+  "os",
   "notes",
 ] as const;
 
@@ -109,6 +121,10 @@ const FIELD_DOM_ORDER: ReadonlyArray<{ key: keyof FieldErrors; elementId: string
   { key: "monitoring_url", elementId: "monitoring_url" },
   { key: "username", elementId: "username" },
   { key: "password", elementId: "password" },
+  { key: "cpu", elementId: "cpu" },
+  { key: "memory", elementId: "memory" },
+  { key: "disk", elementId: "disk" },
+  { key: "os", elementId: "os" },
   { key: "notes", elementId: "notes" },
 ];
 
@@ -184,6 +200,10 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
   const [monitoringUrl, setMonitoringUrl] = useState(server?.monitoring_url ?? "");
   const [username, setUsername] = useState(server?.username ?? "");
   const [password, setPassword] = useState(server?.password ?? "");
+  const [cpu, setCpu] = useState(server?.cpu ?? "");
+  const [memory, setMemory] = useState(server?.memory ?? "");
+  const [disk, setDisk] = useState(server?.disk ?? "");
+  const [os, setOs] = useState(server?.os ?? "");
   const [notes, setNotes] = useState(server?.notes ?? "");
   const [updatedAt, setUpdatedAt] = useState<string | undefined>(server?.updated_at);
 
@@ -208,6 +228,10 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
     setMonitoringUrl(server.monitoring_url ?? "");
     setUsername(server.username ?? "");
     setPassword(server.password ?? "");
+    setCpu(server.cpu ?? "");
+    setMemory(server.memory ?? "");
+    setDisk(server.disk ?? "");
+    setOs(server.os ?? "");
     setNotes(server.notes ?? "");
     setUpdatedAt(server.updated_at);
   }, [isEdit, server]);
@@ -245,6 +269,10 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
       monitoring_url: monitoringUrl.trim() || undefined,
       username: username.trim() || undefined,
       password: password.trim() || undefined,
+      cpu: isEdit ? (cpu.trim() || null) : (cpu.trim() || undefined),
+      memory: isEdit ? (memory.trim() || null) : (memory.trim() || undefined),
+      disk: isEdit ? (disk.trim() || null) : (disk.trim() || undefined),
+      os: isEdit ? (os.trim() || null) : (os.trim() || undefined),
       notes: notes.trim() || undefined,
     };
   }
@@ -303,21 +331,6 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
     if (!input.hostname) {
       nextErrors.hostname = "Hostname is required.";
     }
-    if (isEdit && !accessMethod) {
-      nextErrors.access_method = "Access method is required.";
-    }
-    if (isEdit && !input.access_host) {
-      nextErrors.access_host = "Access host is required.";
-    }
-    if (accessPort.trim()) {
-      const port = Number(accessPort);
-      if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        nextErrors.access_port = "Port must be a whole number between 1 and 65535.";
-      }
-    }
-    if (accessPath.trim() && !accessPath.trim().startsWith("/")) {
-      nextErrors.access_path = "Access path must start with /.";
-    }
     if (monitoringUrl.trim()) {
       try {
         new URL(monitoringUrl.trim());
@@ -350,6 +363,10 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
       try {
         await createServer.mutateAsync({
           ...input,
+          cpu: input.cpu ?? undefined,
+          memory: input.memory ?? undefined,
+          disk: input.disk ?? undefined,
+          os: input.os ?? undefined,
           environment_id: environmentId!,
         });
         toast({ title: "Server created" });
@@ -375,6 +392,10 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
       setMonitoringUrl(result.data.monitoring_url ?? "");
       setUsername(result.data.username ?? "");
       setPassword(result.data.password ?? "");
+      setCpu(result.data.cpu ?? "");
+      setMemory(result.data.memory ?? "");
+      setDisk(result.data.disk ?? "");
+      setOs(result.data.os ?? "");
       setNotes(result.data.notes ?? "");
       setUpdatedAt(result.data.updated_at);
     }
@@ -673,6 +694,83 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
               </div>
             )}
 
+            <fieldset className={cn(panelSurface(), "space-y-4 p-3")}>
+              <legend className="px-1 text-label text-muted-foreground">
+                Specifications
+              </legend>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <OptionalLabel htmlFor="cpu">CPU</OptionalLabel>
+                  <Input
+                    id="cpu"
+                    value={cpu}
+                    onChange={(e) => setCpu(e.target.value)}
+                    placeholder="e.g. 8 vCPU"
+                    aria-invalid={!!fieldErrors.cpu}
+                    aria-describedby={fieldErrors.cpu ? errorId("cpu") : undefined}
+                    className={cn(fieldErrors.cpu && INVALID_CONTROL)}
+                  />
+                  {fieldErrors.cpu && (
+                    <p id={errorId("cpu")} className="text-xs text-danger">
+                      {fieldErrors.cpu}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <OptionalLabel htmlFor="memory">Memory</OptionalLabel>
+                  <Input
+                    id="memory"
+                    value={memory}
+                    onChange={(e) => setMemory(e.target.value)}
+                    placeholder="e.g. 32 GB"
+                    aria-invalid={!!fieldErrors.memory}
+                    aria-describedby={fieldErrors.memory ? errorId("memory") : undefined}
+                    className={cn(fieldErrors.memory && INVALID_CONTROL)}
+                  />
+                  {fieldErrors.memory && (
+                    <p id={errorId("memory")} className="text-xs text-danger">
+                      {fieldErrors.memory}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <OptionalLabel htmlFor="disk">Disk</OptionalLabel>
+                  <Input
+                    id="disk"
+                    value={disk}
+                    onChange={(e) => setDisk(e.target.value)}
+                    placeholder="e.g. 200 GB (OS 100 GB, DATA 100 GB)"
+                    aria-invalid={!!fieldErrors.disk}
+                    aria-describedby={fieldErrors.disk ? errorId("disk") : undefined}
+                    className={cn(fieldErrors.disk && INVALID_CONTROL)}
+                  />
+                  {fieldErrors.disk && (
+                    <p id={errorId("disk")} className="text-xs text-danger">
+                      {fieldErrors.disk}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <OptionalLabel htmlFor="os">OS</OptionalLabel>
+                  <Input
+                    id="os"
+                    value={os}
+                    onChange={(e) => setOs(e.target.value)}
+                    placeholder="e.g. AlmaLinux 9.7"
+                    aria-invalid={!!fieldErrors.os}
+                    aria-describedby={fieldErrors.os ? errorId("os") : undefined}
+                    className={cn(fieldErrors.os && INVALID_CONTROL)}
+                  />
+                  {fieldErrors.os && (
+                    <p id={errorId("os")} className="text-xs text-danger">
+                      {fieldErrors.os}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </fieldset>
+
             {isEdit && (
             <>
             <div className="space-y-1">
@@ -717,16 +815,15 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
                   )}
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="access_method">Access method</Label>
+                  <OptionalLabel htmlFor="access_method">Access method</OptionalLabel>
                   <Select
-                    value={accessMethod}
+                    value={accessMethod ?? "none"}
                     onValueChange={(v) => {
-                      if (v) setAccessMethod(v as (typeof ACCESS_METHODS)[number]);
+                      setAccessMethod(v === "none" ? undefined : (v as (typeof ACCESS_METHODS)[number]));
                     }}
                   >
                     <SelectTrigger
                       id="access_method"
-                      aria-required="true"
                       aria-invalid={!!fieldErrors.access_method}
                       aria-describedby={fieldErrors.access_method ? errorId("access_method") : undefined}
                       className={cn(fieldErrors.access_method && INVALID_CONTROL)}
@@ -734,6 +831,7 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
                       <SelectValue placeholder="Select..." />
                     </SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
                       {ACCESS_METHODS.map((m) => (
                         <SelectItem key={m} value={m}>
                           {ACCESS_METHOD_LABELS[m]}
@@ -747,68 +845,6 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
                     </p>
                   )}
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4">
-                <div className="space-y-1">
-                  <Label htmlFor="access_host">Access host</Label>
-                  <Input
-                    id="access_host"
-                    value={accessHost}
-                    onChange={(e) => setAccessHost(e.target.value)}
-                    placeholder="Hostname, IP, or anything network-resolvable"
-                    required
-                    aria-invalid={!!fieldErrors.access_host}
-                    aria-describedby={fieldErrors.access_host ? errorId("access_host") : undefined}
-                    className={cn(fieldErrors.access_host && INVALID_CONTROL)}
-                  />
-                  {fieldErrors.access_host && (
-                    <p id={errorId("access_host")} className="text-xs text-danger">
-                      {fieldErrors.access_host}
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-1">
-                  <OptionalLabel htmlFor="access_port">Port</OptionalLabel>
-                  <Input
-                    id="access_port"
-                    type="number"
-                    min={1}
-                    max={65535}
-                    value={accessPort}
-                    onChange={(e) => setAccessPort(e.target.value)}
-                    aria-invalid={!!fieldErrors.access_port}
-                    aria-describedby={fieldErrors.access_port ? errorId("access_port") : undefined}
-                    className={cn(fieldErrors.access_port && INVALID_CONTROL)}
-                  />
-                  {fieldErrors.access_port && (
-                    <p id={errorId("access_port")} className="text-xs text-danger">
-                      {fieldErrors.access_port}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <OptionalLabel htmlFor="access_path">Access path</OptionalLabel>
-                <Input
-                  id="access_path"
-                  value={accessPath}
-                  onChange={(e) => setAccessPath(e.target.value)}
-                  placeholder={accessMethod === "web" ? "/dashboard" : "/ (optional)"}
-                  aria-invalid={!!fieldErrors.access_path}
-                  aria-describedby={fieldErrors.access_path ? errorId("access_path") : undefined}
-                  className={cn(fieldErrors.access_path && INVALID_CONTROL)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Optional; must start with / if provided. Not restricted to web access — shown
-                  regardless of access method so nothing is lost if you switch methods later.
-                </p>
-                {fieldErrors.access_path && (
-                  <p id={errorId("access_path")} className="text-xs text-danger">
-                    {fieldErrors.access_path}
-                  </p>
-                )}
               </div>
             </fieldset>
 

@@ -76,6 +76,7 @@ export interface User {
   email: string;
   password_hash: string;
   theme_preference: "light" | "dark" | null;
+  filter_preferences?: Record<string, any>;
   is_registered?: boolean;
   created_at: string;
   updated_at: string;
@@ -155,6 +156,10 @@ export interface Server {
   username: string | null;
   password: string | null;
   encrypted_password?: string | null;
+  cpu?: string | null;
+  memory?: string | null;
+  disk?: string | null;
+  os?: string | null;
 }
 
 export interface CredentialReference {

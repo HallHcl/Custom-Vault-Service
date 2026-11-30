@@ -8,7 +8,6 @@ import { CopyButton } from "@/components/CopyButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DetailPageShell } from "@/components/DetailPageShell";
 import { HOME_SEGMENT, useBreadcrumbs } from "@/components/layout/BreadcrumbsContext";
-import CredentialRefList from "@/features/infrastructure/components/CredentialRefList";
 import { useProject } from "@/hooks/useProjects";
 import { useServer, type ServerDetail } from "@/hooks/useServers";
 import { cn } from "@/lib/utils";
@@ -130,31 +129,10 @@ export default function ServerDetailPage() {
                   </div>
                 )}
 
-                {server.tech_stack.length > 0 && (
-                  <div>
-                    <span className="text-label text-muted-foreground">
-                      Tech stack
-                    </span>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      {server.tech_stack.map((tech, index) => (
-                        <Badge key={index} variant="secondary">
-                          {String(tech)}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
                 <div className={cn(panelSurface(), "p-3")}>
                   <p className="mb-2 text-label text-muted-foreground">
-                    Access documentation
+                    Access &amp; Specifications
                   </p>
-                  {/* Single column until sm, two above it. This block used to
-                      be flatly grid-cols-2 while the page was one 992px-wide
-                      column, which stranded each value ~450px from its
-                      neighbour. In the shell's ~590px main column two columns
-                      read as a pair; below sm they would only crush long
-                      hostnames, so they stack. */}
                   <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                     <div>
                       <dt className="text-xs text-muted-foreground">Service type</dt>
@@ -230,13 +208,23 @@ export default function ServerDetailPage() {
                         )}
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Port</dt>
-                      <dd>{server.access_port ?? "—"}</dd>
-                    </div>
-                    <div className="min-w-0 sm:col-span-2">
-                      <dt className="text-xs text-muted-foreground">Access path</dt>
-                      <dd className="break-words">{server.access_path ?? "—"}</dd>
+                    <div className="sm:col-span-2 border-t border-border/50 pt-3 mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <dt className="text-xs text-muted-foreground">CPU</dt>
+                        <dd>{server.cpu || "—"}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Memory</dt>
+                        <dd>{server.memory || "—"}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">Disk</dt>
+                        <dd className="break-words">{server.disk || "—"}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted-foreground">OS</dt>
+                        <dd className="break-words">{server.os || "—"}</dd>
+                      </div>
                     </div>
                   </dl>
 
@@ -278,7 +266,7 @@ export default function ServerDetailPage() {
                     <span className="text-label text-muted-foreground">
                       Notes
                     </span>
-                    <p className="text-sm text-muted-foreground">{server.notes}</p>
+                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{server.notes}</p>
                   </div>
                 )}
           </CardContent>
@@ -287,15 +275,22 @@ export default function ServerDetailPage() {
       aside={(server) => (
         <Card>
           <CardHeader>
-            <CardTitle>Credential references</CardTitle>
+            <CardTitle>Tech stack</CardTitle>
           </CardHeader>
           <CardContent>
-            {/* manageable: this is the management surface for credential
-                references (create/edit/delete, Part 23d). ServerCard's
-                embedding on InfrastructurePage/EnvironmentDetailPage stays
-                read-only (manageable defaults to false there) — those are
-                browse/overview surfaces, not management surfaces. */}
-            <CredentialRefList serverId={server.id} manageable />
+            {server.tech_stack.length > 0 ? (
+              <ul className="flex flex-col gap-2">
+                {server.tech_stack.map((tech, index) => (
+                  <li key={index}>
+                    <Badge variant="secondary" className="w-full justify-start py-1.5 px-2.5 text-xs font-normal">
+                      {String(tech)}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">No tech stack recorded.</p>
+            )}
           </CardContent>
         </Card>
       )}

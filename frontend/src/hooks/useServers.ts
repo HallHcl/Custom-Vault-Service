@@ -98,6 +98,10 @@ export function useCreateServer() {
       monitoring_url?: string;
       username?: string;
       password?: string;
+      cpu?: string;
+      memory?: string;
+      disk?: string;
+      os?: string;
       notes?: string;
     }) => {
       const result = await apiClient.POST("/api/servers", { body: input });
@@ -134,6 +138,10 @@ export function useUpdateServer() {
         monitoring_url?: string;
         username?: string;
         password?: string;
+        cpu?: string | null;
+        memory?: string | null;
+        disk?: string | null;
+        os?: string | null;
         notes?: string;
         updated_at: string;
       };

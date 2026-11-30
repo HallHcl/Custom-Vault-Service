@@ -364,9 +364,10 @@ describe("ServerFormPage — Edit mode", () => {
     expect(screen.getByLabelText("Hostname")).toHaveValue("web-01");
     expect(screen.getByLabelText(/ip address/i)).toHaveValue("10.0.0.1");
     expect(screen.getByLabelText("Tech stack")).toHaveValue("node, postgres");
-    expect(screen.getByLabelText("Access host")).toHaveValue("web-01.internal");
-    expect(screen.getByLabelText(/port/i)).toHaveValue(22);
-    expect(screen.getByLabelText(/access path/i)).toHaveValue("/dashboard");
+    expect(screen.getByLabelText(/cpu/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/memory/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/disk/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^os/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/monitoring url/i)).toHaveValue("https://grafana.example.com");
     expect(screen.getByLabelText(/notes/i)).toHaveValue("Primary web server");
 

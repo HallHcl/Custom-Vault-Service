@@ -208,12 +208,17 @@ registry.registerPath({
   path: "/api/auth/me",
   tags: ["Auth"],
   operationId: "updateCurrentUser",
-  summary: "Update the authenticated user's own preferences (theme)",
+  summary: "Update the authenticated user's own preferences (theme, filters)",
   security: bearerAuth,
   request: {
     body: {
       required: true,
-      ...json(z.object({ theme_preference: z.enum(["light", "dark"]) })),
+      ...json(
+        z.object({
+          theme_preference: z.enum(["light", "dark"]).optional(),
+          filter_preferences: z.record(z.string(), z.any()).optional(),
+        })
+      ),
     },
   },
   responses: { 200: ok("Updated user", UserSchema), ...errors(400, 401) },

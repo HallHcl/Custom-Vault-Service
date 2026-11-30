@@ -160,6 +160,7 @@ export const UserSchema = z
     // Present on GET/PATCH /api/auth/me (NULL in the DB is surfaced as
     // "light"); omitted from the POST /api/auth/login user payload.
     theme_preference: z.enum(["light", "dark"]).optional(),
+    filter_preferences: z.record(z.string(), z.any()).optional(),
   })
   .openapi("User");
 
@@ -245,6 +246,10 @@ export const ServerSchema = z
     username: z.string().nullable(),
     password: z.string().nullable(),
     encrypted_password: z.string().nullable().optional(),
+    cpu: z.string().nullable().optional(),
+    memory: z.string().nullable().optional(),
+    disk: z.string().nullable().optional(),
+    os: z.string().nullable().optional(),
   })
   .openapi("Server");
 

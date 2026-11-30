@@ -69,6 +69,10 @@ const SERVER_DETAIL = {
   access_host: "web-01.internal",
   access_port: 22,
   access_path: null,
+  cpu: "8 vCPU",
+  memory: "32 GB",
+  disk: "200 GB",
+  os: "AlmaLinux 8.10",
   environment: { id: "e1", name: "Production", project: { id: "p1", name: "Migration" } },
 };
 
@@ -140,7 +144,7 @@ describe("ServerDetailPage", () => {
     expect(screen.getByText(/loading server/i)).toBeInTheDocument();
   });
 
-  it("renders the server's Access Documentation fields once loaded", async () => {
+  it("renders the server's Access & Specifications fields and vertical Tech stack once loaded", async () => {
     mockGetByPath({});
 
     renderPage();
@@ -150,7 +154,15 @@ describe("ServerDetailPage", () => {
     expect(screen.getByText("Application")).toBeInTheDocument();
     expect(screen.getByText("SSH")).toBeInTheDocument();
     expect(screen.getByText("10.0.0.1")).toBeInTheDocument();
-    expect(screen.getByText("22")).toBeInTheDocument();
+    expect(screen.getByText("8 vCPU")).toBeInTheDocument();
+    expect(screen.getByText("32 GB")).toBeInTheDocument();
+    expect(screen.getByText("200 GB")).toBeInTheDocument();
+    expect(screen.getByText("AlmaLinux 8.10")).toBeInTheDocument();
+    expect(screen.getByText("Tech stack")).toBeInTheDocument();
+    expect(screen.getByText("node")).toBeInTheDocument();
+    expect(screen.queryByText("Credential references")).not.toBeInTheDocument();
+    expect(screen.queryByText("Port")).not.toBeInTheDocument();
+    expect(screen.queryByText("Access path")).not.toBeInTheDocument();
   });
 
   it("exposes the server display name as the page's single <h1>", async () => {
@@ -173,34 +185,6 @@ describe("ServerDetailPage", () => {
     renderPage();
 
     expect(await screen.findByText("Server not found")).toBeInTheDocument();
-  });
-
-  it("renders the credential references section as a management surface (Part 23d): visible list, Add gated to admin+member, Delete gated to admin only", async () => {
-    mockGetByPath({
-      credentials: ok([
-        {
-          id: "c1",
-          server_id: "s1",
-          label: "Vault path",
-          reference_location: "secret/servers/web-01",
-          notes: null,
-          created_at: "2026-01-01T00:00:00.000Z",
-          applies_to_access_method: "ssh",
-        },
-      ]),
-    });
-    useAuthMock.mockReturnValue({ roles: ["member"], isLoading: false });
-
-    renderPage();
-
-    expect(await screen.findByText("Credential references")).toBeInTheDocument();
-    expect(await screen.findByText("Vault path")).toBeInTheDocument();
-    expect(screen.getByText("secret/servers/web-01")).toBeInTheDocument();
-    // Add is admin+member — visible to a member.
-    expect(screen.getByRole("button", { name: /add credential reference/i })).toBeInTheDocument();
-    // Delete is admin-only — not visible to a member (full CRUD gating is
-    // covered in depth by CredentialRefList.test.tsx).
-    expect(screen.queryByRole("button", { name: /^delete$/i })).not.toBeInTheDocument();
   });
 
   describe("Edit gating — admin+member (Server update, NOT admin-only like Environments)", () => {
@@ -276,75 +260,19 @@ describe("ServerDetailPage", () => {
     });
   });
 
-  describe("credential-reference gating after the two-column shell refactor", () => {
-    // The audit warned that this section carries four distinct permission
-    // conditions (manageable + Add/Edit admin+member + Delete admin-only) and
-    // must move into the shell's `aside` as a unit rather than be re-derived.
-    // These lock all four in place from the page's own perspective.
-    const CREDENTIAL = {
-      id: "c1",
-      server_id: "s1",
-      label: "Vault path",
-      reference_location: "secret/servers/web-01",
-      notes: null,
-      created_at: "2026-01-01T00:00:00.000Z",
-      applies_to_access_method: "ssh",
-    };
-
-    it("shows Add and Edit but not Delete to a member", async () => {
-      mockGetByPath({ credentials: ok([CREDENTIAL]) });
-      useAuthMock.mockReturnValue({ roles: ["member"], isLoading: false });
-
-      renderPage();
-
-      expect(await screen.findByText("Vault path")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /add credential reference/i })).toBeInTheDocument();
-      // Two Edit buttons: the header's (server edit) and the credential's.
-      expect(screen.getAllByRole("button", { name: /^edit$/i })).toHaveLength(2);
-      expect(screen.queryByRole("button", { name: /^delete$/i })).not.toBeInTheDocument();
-    });
-
-    it("shows Add, Edit and Delete to an admin", async () => {
-      mockGetByPath({ credentials: ok([CREDENTIAL]) });
-      useAuthMock.mockReturnValue({ roles: ["admin"], isLoading: false });
-
-      renderPage();
-
-      expect(await screen.findByText("Vault path")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /add credential reference/i })).toBeInTheDocument();
-      expect(screen.getAllByRole("button", { name: /^edit$/i })).toHaveLength(2);
-      expect(screen.getByRole("button", { name: /^delete$/i })).toBeInTheDocument();
-    });
-
-    it("shows no management affordances at all to a user with no role", async () => {
-      mockGetByPath({ credentials: ok([CREDENTIAL]) });
-      useAuthMock.mockReturnValue({ roles: [], isLoading: false });
-
-      renderPage();
-
-      // The list itself still renders — only the write affordances are gated.
-      expect(await screen.findByText("Vault path")).toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: /add credential reference/i })
-      ).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^edit$/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /^delete$/i })).not.toBeInTheDocument();
-    });
-
-    it("keeps its own inline loading text rather than adopting the shell's page-level LoadingState", async () => {
-      getMock.mockImplementation((path: string) => {
-        if (path === "/api/servers/{id}") return Promise.resolve(ok(SERVER_DETAIL));
-        // Credentials never resolve: the page itself must be fully rendered
-        // while only this nested section is still pending.
-        return new Promise(() => {});
+  describe("password visibility and tech stack panel", () => {
+    it("shows empty state in Tech stack aside when server has no tech stack", async () => {
+      mockGetByPath({
+        server: ok({
+          ...SERVER_DETAIL,
+          tech_stack: [],
+        }),
       });
 
       renderPage();
 
-      expect(await screen.findByText("Web 01")).toBeInTheDocument();
-      expect(screen.getByText("Loading credentials...")).toBeInTheDocument();
-      // The shell's page-level loading state must be gone by now.
-      expect(screen.queryByText(/loading server/i)).not.toBeInTheDocument();
+      expect(await screen.findByText("Tech stack")).toBeInTheDocument();
+      expect(screen.getByText("No tech stack recorded.")).toBeInTheDocument();
     });
 
     it("renders encrypted hash badge for password and toggles plaintext on eye button click", async () => {

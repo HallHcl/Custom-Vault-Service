@@ -196,9 +196,9 @@ export async function createServer(
         `INSERT INTO servers (
            environment_id, display_name, hostname, ip_address, tech_stack,
            service_type, access_method, access_host, access_port, access_path,
-           monitoring_url, username, password, notes
+           monitoring_url, username, password, cpu, memory, disk, os, notes
          )
-         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
          RETURNING *`,
         [
           input.environment_id,
@@ -214,6 +214,10 @@ export async function createServer(
           input.monitoring_url ?? null,
           input.username ?? null,
           encryptedPassword,
+          input.cpu ?? null,
+          input.memory ?? null,
+          input.disk ?? null,
+          input.os ?? null,
           input.notes ?? null,
         ]
       );
@@ -263,6 +267,11 @@ export async function updateServer(
       ? (input.password ? encryptCredential(input.password) : null)
       : null;
 
+    const cpuProvided = Object.prototype.hasOwnProperty.call(input, "cpu");
+    const memoryProvided = Object.prototype.hasOwnProperty.call(input, "memory");
+    const diskProvided = Object.prototype.hasOwnProperty.call(input, "disk");
+    const osProvided = Object.prototype.hasOwnProperty.call(input, "os");
+
     try {
       const result = await tx.query<Server>(
         `UPDATE servers
@@ -279,6 +288,10 @@ export async function updateServer(
              username = COALESCE($14, username),
              password = COALESCE($15, password),
              notes = COALESCE($13, notes),
+             cpu = CASE WHEN $16 THEN $17 ELSE cpu END,
+             memory = CASE WHEN $18 THEN $19 ELSE memory END,
+             disk = CASE WHEN $20 THEN $21 ELSE disk END,
+             os = CASE WHEN $22 THEN $23 ELSE os END,
              updated_at = now()
          WHERE id = $1
            AND date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $2::timestamptz)
@@ -300,6 +313,14 @@ export async function updateServer(
           input.notes ?? null,
           input.username ?? null,
           encryptedPassword,
+          cpuProvided,
+          input.cpu ?? null,
+          memoryProvided,
+          input.memory ?? null,
+          diskProvided,
+          input.disk ?? null,
+          osProvided,
+          input.os ?? null,
         ]
       );
       const updated = result.rows[0];

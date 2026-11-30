@@ -44,6 +44,10 @@ export const createServerSchema = z.object({
   monitoring_url: z.string().url().optional(),
   username: z.string().optional(),
   password: z.string().optional(),
+  cpu: z.string().max(100).optional(),
+  memory: z.string().max(100).optional(),
+  disk: z.string().max(255).optional(),
+  os: z.string().max(150).optional(),
   notes: z.string().optional(),
 });
 
@@ -63,6 +67,10 @@ export const updateServerSchema = z.object({
   monitoring_url: z.string().url().optional(),
   username: z.string().optional(),
   password: z.string().optional(),
+  cpu: z.string().max(100).nullable().optional(),
+  memory: z.string().max(100).nullable().optional(),
+  disk: z.string().max(255).nullable().optional(),
+  os: z.string().max(150).nullable().optional(),
   notes: z.string().optional(),
   updated_at: z.string().min(1),
 });
