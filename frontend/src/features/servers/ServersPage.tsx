@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { ShieldCheck, FileSpreadsheet } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ShieldCheck, FileSpreadsheet, RotateCcw } from "lucide-react";
 import { RequireRole } from "@/components/auth/RequireRole";
 import { RowActions } from "@/components/RowActions";
 import { useHasRole } from "@/hooks/useHasRole";
@@ -76,23 +76,18 @@ export default function ServersPage() {
   const navigate = useNavigate();
   const canEdit = useHasRole(["admin", "member"]);
   const canDelete = useHasRole(["admin"]);
-  const pagination = usePagination({ initialSort: "display_name", initialOrder: "asc" });
-  const [searchParams, setSearchParams] = useSearchParams();
-  const selectedProjectId = searchParams.get("project_id") || "all";
+  const pagination = usePagination({
+    pageKey: "servers",
+    filterKeys: ["project_id"],
+    initialSort: "display_name",
+    initialOrder: "asc",
+  });
+  const selectedProjectId = pagination.getParam("project_id") || "all";
 
   function handleProjectChange(val: string) {
-    pagination.setPage(1);
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (val && val !== "all") {
-          next.set("project_id", val);
-        } else {
-          next.delete("project_id");
-        }
-        return next;
-      },
-      { replace: true }
+    pagination.setParams(
+      { project_id: val && val !== "all" ? val : undefined },
+      { resetPage: true }
     );
   }
 
@@ -234,6 +229,17 @@ export default function ServersPage() {
               <SelectItem value="all">All</SelectItem>
             </SelectContent>
           </Select>
+          {pagination.hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={pagination.resetFilters}
+              className="text-xs text-muted-foreground hover:text-foreground h-9 px-2 gap-1"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset filters
+            </Button>
+          )}
         </FilterBar>
 
         {/* Server create/update is admin+member (requireAnyRole), NOT

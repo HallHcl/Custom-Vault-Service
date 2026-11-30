@@ -56,6 +56,16 @@ export async function updateUserThemePreference(
   );
 }
 
+export async function updateUserFilterPreferences(
+  userId: string,
+  filterPreferences: Record<string, any>
+): Promise<void> {
+  await pool.query(
+    `UPDATE users SET filter_preferences = COALESCE(filter_preferences, '{}'::jsonb) || $1::jsonb, updated_at = now() WHERE id = $2`,
+    [JSON.stringify(filterPreferences), userId]
+  );
+}
+
 export async function updateUserLinkedPerson(
   userId: string,
   newPeopleId: string,

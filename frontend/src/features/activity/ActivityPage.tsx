@@ -33,7 +33,11 @@ export default function ActivityPage() {
   // table, no soft delete, and `sort` is confirmed dead server-side — see
   // useActivityLogs.ts) — only the page/perPage/order pieces of
   // usePagination are used here.
-  const pagination = usePagination({ initialOrder: "desc" });
+  const pagination = usePagination({
+    pageKey: "activity",
+    filterKeys: ["entity_type", "entity_id", "action", "changed_by", "from", "to"],
+    initialOrder: "desc",
+  });
   // URL-synced via pagination.getParam/setParams (see usePagination.ts)
   // rather than local useState, so a refresh/shared URL reproduces the same
   // filter set. Each raw URL value is validated against its known enum (or
@@ -121,6 +125,8 @@ export default function ActivityPage() {
           onToChange={setTo}
           order={pagination.order}
           onOrderChange={pagination.setOrder}
+          hasActiveFilters={pagination.hasActiveFilters}
+          onResetFilters={pagination.resetFilters}
         />
 
         {isLoading ? (

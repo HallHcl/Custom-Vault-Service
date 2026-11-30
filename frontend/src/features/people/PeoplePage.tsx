@@ -26,7 +26,12 @@ import PersonFormDialog from "./components/PersonFormDialog";
 
 export default function PeoplePage() {
   useBreadcrumbs([HOME_SEGMENT, { label: "People" }]);
-  const pagination = usePagination({ initialSort: "name", initialOrder: "asc" });
+  const pagination = usePagination({
+    pageKey: "people",
+    filterKeys: ["type"],
+    initialSort: "name",
+    initialOrder: "asc",
+  });
   // URL-synced via pagination.getParam/setParams (see usePagination.ts)
   // rather than local useState, so a refresh/shared URL reproduces the same
   // role filter. Matches pre-migration behavior exactly: changing the role
@@ -137,6 +142,8 @@ export default function PeoplePage() {
           onOrderChange={(v: SortOrder) => pagination.setOrder(v)}
           deleted={pagination.deleted}
           onDeletedChange={(v: DeletedFilter) => pagination.setDeleted(v)}
+          hasActiveFilters={pagination.hasActiveFilters}
+          onResetFilters={pagination.resetFilters}
         />
 
         <RequireRole roles={["admin", "member"]}>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { RotateCcw } from "lucide-react";
 import { RequireRole } from "@/components/auth/RequireRole";
 import { RowActions } from "@/components/RowActions";
 import { useHasRole } from "@/hooks/useHasRole";
@@ -58,7 +59,7 @@ export default function EnvironmentsPage() {
   useBreadcrumbs([HOME_SEGMENT, { label: "Environments" }]);
   const navigate = useNavigate();
   const canManage = useHasRole(["admin"]);
-  const pagination = usePagination({ initialSort: "name", initialOrder: "asc" });
+  const pagination = usePagination({ pageKey: "environments", initialSort: "name", initialOrder: "asc" });
   const {
     data: environments = [],
     pagination: pageInfo,
@@ -181,6 +182,17 @@ export default function EnvironmentsPage() {
               <SelectItem value="all">All</SelectItem>
             </SelectContent>
           </Select>
+          {pagination.hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={pagination.resetFilters}
+              className="text-xs text-muted-foreground hover:text-foreground h-9 px-2 gap-1"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset filters
+            </Button>
+          )}
         </FilterBar>
 
         <RequireRole roles={["admin"]}>

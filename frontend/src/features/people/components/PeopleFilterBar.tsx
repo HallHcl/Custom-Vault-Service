@@ -1,5 +1,7 @@
 import { FilterBar } from "@/components/FilterBar";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { RotateCcw } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -28,6 +30,8 @@ interface Props {
   onOrderChange: (value: SortOrder) => void;
   deleted: DeletedFilter;
   onDeletedChange: (value: DeletedFilter) => void;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
 }
 
 /**
@@ -49,6 +53,8 @@ export default function PeopleFilterBar({
   onOrderChange,
   deleted,
   onDeletedChange,
+  hasActiveFilters,
+  onResetFilters,
 }: Props) {
   return (
     <div className="space-y-3">
@@ -95,6 +101,18 @@ export default function PeopleFilterBar({
             <SelectItem value="all">All</SelectItem>
           </SelectContent>
         </Select>
+
+        {hasActiveFilters && onResetFilters && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onResetFilters}
+            className="text-xs text-muted-foreground hover:text-foreground h-9 px-2 gap-1"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset filters
+          </Button>
+        )}
       </FilterBar>
     </div>
   );

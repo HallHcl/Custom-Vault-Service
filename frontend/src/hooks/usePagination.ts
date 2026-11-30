@@ -1,5 +1,6 @@
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useAuth } from "@/features/auth/useAuth";
 
 export type DeletedFilter = "false" | "true" | "all";
 export type SortOrder = "asc" | "desc";
@@ -14,6 +15,8 @@ export interface PaginationParams {
 }
 
 export interface UsePaginationOptions {
+  pageKey?: string;
+  filterKeys?: string[];
   initialPage?: number;
   initialPerPage?: number;
   initialSort?: string;
@@ -50,6 +53,8 @@ const VALID_ORDER: SortOrder[] = ["asc", "desc"];
  */
 export function usePagination(options: UsePaginationOptions = {}) {
   const {
+    pageKey,
+    filterKeys,
     initialPage = 1,
     initialPerPage = DEFAULT_PER_PAGE,
     initialSort,
@@ -59,6 +64,9 @@ export function usePagination(options: UsePaginationOptions = {}) {
   } = options;
 
   const [searchParams, setSearchParams] = useSearchParams();
+  const { user, updateFilterPreferences } = useAuth();
+  const isHydratedRef = useRef(false);
+  const pendingPrefRef = useRef<Record<string, any> | null>(null);
 
   const page = parsePage(searchParams.get("page"), initialPage);
   const perPage = parsePerPage(searchParams.get("per_page"), initialPerPage);
@@ -97,6 +105,125 @@ export function usePagination(options: UsePaginationOptions = {}) {
     },
     [setSearchParams]
   );
+
+  // 1. Initial hydration from user preferences in DB if URL doesn't have explicit params
+  useEffect(() => {
+    if (!pageKey) return;
+    if (isHydratedRef.current) return;
+    if (!user) return;
+
+    const standardKeys = ["page", "per_page", "sort", "order", "search", "deleted"];
+    const allKeysToCheck = [...standardKeys, ...(filterKeys ?? [])];
+    const hasExplicitParams = allKeysToCheck.some((k) => searchParams.has(k));
+
+    if (!hasExplicitParams) {
+      const saved = user.filter_preferences?.[pageKey];
+      if (saved && typeof saved === "object") {
+        const patch: Record<string, string | undefined> = {};
+        if (saved.search) patch.search = saved.search;
+        if (saved.sort && saved.sort !== initialSort) patch.sort = saved.sort;
+        if (saved.order && saved.order !== initialOrder) patch.order = saved.order;
+        if (saved.deleted && saved.deleted !== initialDeleted) patch.deleted = saved.deleted;
+        if (saved.page && Number(saved.page) > 1) patch.page = String(saved.page);
+
+        if (filterKeys) {
+          for (const key of filterKeys) {
+            if (saved[key] !== undefined && saved[key] !== "all" && saved[key] !== "") {
+              patch[key] = String(saved[key]);
+            }
+          }
+        }
+
+        if (Object.keys(patch).length > 0) {
+          setParams(patch);
+          return;
+        }
+      }
+    }
+
+    isHydratedRef.current = true;
+  }, [pageKey, user, searchParams, setParams, initialSort, initialOrder, initialDeleted, filterKeys]);
+
+  // 2. Debounced persistence to backend DB when filters change
+  useEffect(() => {
+    if (!pageKey || !isHydratedRef.current || !user || !updateFilterPreferences) return;
+
+    const currentPreferences: Record<string, any> = {
+      search: search || undefined,
+      sort: sort !== initialSort ? sort : undefined,
+      order: order !== initialOrder ? order : undefined,
+      deleted: deleted !== initialDeleted ? deleted : undefined,
+      page: page > 1 ? page : undefined,
+    };
+
+    if (filterKeys) {
+      for (const key of filterKeys) {
+        const val = searchParams.get(key);
+        currentPreferences[key] = val && val !== "all" && val !== "" ? val : undefined;
+      }
+    }
+
+    const saved = user.filter_preferences?.[pageKey] || {};
+    let isSame =
+      (saved.search || undefined) === currentPreferences.search &&
+      (saved.sort || undefined) === currentPreferences.sort &&
+      (saved.order || undefined) === currentPreferences.order &&
+      (saved.deleted || undefined) === currentPreferences.deleted &&
+      (saved.page || undefined) === currentPreferences.page;
+
+    if (filterKeys) {
+      for (const key of filterKeys) {
+        if ((saved[key] || undefined) !== currentPreferences[key]) {
+          isSame = false;
+          break;
+        }
+      }
+    }
+
+    if (isSame) return;
+
+    pendingPrefRef.current = currentPreferences;
+
+    const searchChanged = (saved.search || undefined) !== currentPreferences.search;
+    const delay = searchChanged ? 300 : 0;
+
+    const timer = setTimeout(() => {
+      if (pendingPrefRef.current) {
+        try {
+          Promise.resolve(updateFilterPreferences(pageKey, pendingPrefRef.current)).catch(() => {});
+        } catch {
+          // ignore
+        }
+        pendingPrefRef.current = null;
+      }
+    }, delay);
+
+    return () => {
+      clearTimeout(timer);
+      if (pendingPrefRef.current) {
+        try {
+          Promise.resolve(updateFilterPreferences(pageKey, pendingPrefRef.current)).catch(() => {});
+        } catch {
+          // ignore
+        }
+        pendingPrefRef.current = null;
+      }
+    };
+  }, [
+    pageKey,
+    search,
+    sort,
+    order,
+    deleted,
+    page,
+    searchParams,
+    user,
+    updateFilterPreferences,
+    initialSort,
+    initialOrder,
+    initialDeleted,
+    filterKeys,
+  ]);
 
   const setPage = useCallback(
     (value: number) => {
@@ -174,6 +301,43 @@ export function usePagination(options: UsePaginationOptions = {}) {
     deleted,
   };
 
+  const hasActiveFilters = Boolean(
+    search ||
+    (sort && sort !== initialSort) ||
+    (order && order !== initialOrder) ||
+    (deleted && deleted !== initialDeleted) ||
+    page > 1 ||
+    (filterKeys &&
+      filterKeys.some((k) => {
+        const val = searchParams.get(k);
+        return val && val !== "all" && val !== "";
+      }))
+  );
+
+  const resetFilters = useCallback(() => {
+    const patch: Record<string, undefined> = {
+      page: undefined,
+      per_page: undefined,
+      sort: undefined,
+      order: undefined,
+      search: undefined,
+      deleted: undefined,
+    };
+    if (filterKeys) {
+      for (const key of filterKeys) {
+        patch[key] = undefined;
+      }
+    }
+    setParams(patch);
+    if (pageKey && user && updateFilterPreferences) {
+      try {
+        Promise.resolve(updateFilterPreferences(pageKey, {})).catch(() => {});
+      } catch {
+        // ignore
+      }
+    }
+  }, [filterKeys, setParams, pageKey, user, updateFilterPreferences]);
+
   return {
     page,
     perPage,
@@ -182,6 +346,7 @@ export function usePagination(options: UsePaginationOptions = {}) {
     search,
     deleted,
     params,
+    hasActiveFilters,
     setPage,
     setPerPage,
     setSort,
@@ -191,6 +356,7 @@ export function usePagination(options: UsePaginationOptions = {}) {
     nextPage,
     prevPage,
     reset,
+    resetFilters,
     getParam,
     setParams,
   };

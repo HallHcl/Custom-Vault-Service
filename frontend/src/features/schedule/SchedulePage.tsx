@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
+import { RotateCcw } from "lucide-react";
 import { RequireRole } from "@/components/auth/RequireRole";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FilterBar } from "@/components/FilterBar";
@@ -44,7 +45,12 @@ const SORT_OPTIONS: { value: ScheduleSort; label: string }[] = [
 
 export default function SchedulePage() {
   useBreadcrumbs([HOME_SEGMENT, { label: "Schedule" }]);
-  const pagination = usePagination({ initialSort: "scheduled_date", initialOrder: "asc" });
+  const pagination = usePagination({
+    pageKey: "schedule",
+    filterKeys: ["status", "date"],
+    initialSort: "scheduled_date",
+    initialOrder: "asc",
+  });
   // URL-synced the same way as pagination's own fields (see usePagination.ts)
   // rather than local useState, so a refresh/shared URL reproduces the same
   // status filter and calendar-day selection. Matches pre-migration behavior
@@ -234,6 +240,18 @@ export default function SchedulePage() {
               {selectedDate && (
                 <Button variant="ghost" size="sm" onClick={() => setSelectedDate(undefined)}>
                   Clear date filter
+                </Button>
+              )}
+
+              {pagination.hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={pagination.resetFilters}
+                  className="text-xs text-muted-foreground hover:text-foreground h-9 px-2 gap-1"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reset filters
                 </Button>
               )}
             </FilterBar>

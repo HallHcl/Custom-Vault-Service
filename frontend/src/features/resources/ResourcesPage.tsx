@@ -44,7 +44,12 @@ export default function ResourcesPage() {
   const [searchParams] = useSearchParams();
   const selectedIdFromUrl = params.id ?? searchParams.get("selected") ?? undefined;
 
-  const pagination = usePagination({ initialSort: "title", initialOrder: "asc" });
+  const pagination = usePagination({
+    pageKey: "resources",
+    filterKeys: ["project_id", "type"],
+    initialSort: "title",
+    initialOrder: "asc",
+  });
   const projectId = pagination.getParam("project_id") ?? undefined;
   const type = pagination.getParam("type") ?? undefined;
 
@@ -218,6 +223,8 @@ export default function ResourcesPage() {
             onOrderChange={pagination.setOrder}
             deleted={pagination.deleted}
             onDeletedChange={pagination.setDeleted}
+            hasActiveFilters={pagination.hasActiveFilters}
+            onResetFilters={pagination.resetFilters}
           />
 
           {isLoading ? (

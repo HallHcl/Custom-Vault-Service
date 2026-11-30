@@ -536,4 +536,88 @@ describe("ServersPage", () => {
       );
     });
   });
+
+  describe("user-level filter persistence", () => {
+    it("hydrates saved filter preferences from user profile on mount", async () => {
+      const updateFilterMock = vi.fn().mockResolvedValue({});
+      useAuthMock.mockReturnValue({
+        roles: ["member"],
+        isLoading: false,
+        user: {
+          id: "u1",
+          filter_preferences: {
+            servers: {
+              search: "custom-host",
+              project_id: "p1",
+              deleted: "true",
+            },
+          },
+        },
+        updateFilterPreferences: updateFilterMock,
+      });
+
+      mockGetByPath({
+        servers: okResult([SAMPLE_SERVER]),
+        environments: okResult([SAMPLE_ENVIRONMENT]),
+        projects: okResult([SAMPLE_PROJECT]),
+      });
+
+      renderPage();
+
+      await waitFor(() => {
+        expect(getMock).toHaveBeenCalledWith(
+          "/api/servers",
+          expect.objectContaining({
+            params: expect.objectContaining({
+              query: expect.objectContaining({
+                search: "custom-host",
+                project_id: "p1",
+                deleted: "true",
+              }),
+            }),
+          })
+        );
+      });
+
+      expect(screen.getByPlaceholderText("Search servers...")).toHaveValue("custom-host");
+      expect(screen.getByRole("button", { name: /reset filters/i })).toBeInTheDocument();
+      // Crucial: Hydration must NOT trigger saving unhydrated defaults back to DB
+      expect(updateFilterMock).not.toHaveBeenCalled();
+    });
+
+    it("resets filters and clears persisted preferences when clicking reset button", async () => {
+      const updateFilterMock = vi.fn().mockResolvedValue({});
+      useAuthMock.mockReturnValue({
+        roles: ["member"],
+        isLoading: false,
+        user: {
+          id: "u1",
+          filter_preferences: {
+            servers: {
+              search: "existing-search",
+            },
+          },
+        },
+        updateFilterPreferences: updateFilterMock,
+      });
+
+      mockGetByPath({
+        servers: okResult([SAMPLE_SERVER]),
+        environments: okResult([SAMPLE_ENVIRONMENT]),
+      });
+
+      renderPage();
+
+      const searchInput = await screen.findByPlaceholderText("Search servers...");
+      await waitFor(() => expect(searchInput).toHaveValue("existing-search"));
+
+      const resetBtn = screen.getByRole("button", { name: /reset filters/i });
+      fireEvent.click(resetBtn);
+
+      await waitFor(() => {
+        expect(searchInput).toHaveValue("");
+        expect(updateFilterMock).toHaveBeenCalledWith("servers", {});
+      });
+    });
+  });
 });

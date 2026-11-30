@@ -7,6 +7,7 @@ import {
   loginSchema,
   registerSchema,
   updateLinkedPersonSchema,
+  updateMeSchema,
   updateThemePreferenceSchema,
 } from "../validators/auth.validator";
 import {
@@ -15,6 +16,7 @@ import {
   findUserByUsername,
   getRegistrationStatus,
   registerUser,
+  updateUserFilterPreferences,
   updateUserLinkedPerson,
   updateUserPassword,
   updateUserThemePreference,
@@ -67,6 +69,8 @@ export async function login(req: Request, res: Response) {
           }
         : null,
       roles,
+      theme_preference: user.theme_preference ?? DEFAULT_THEME,
+      filter_preferences: user.filter_preferences ?? {},
     },
   });
 }
@@ -95,6 +99,7 @@ export async function me(req: Request, res: Response) {
       : null,
     roles: req.user.roles,
     theme_preference: user.theme_preference ?? DEFAULT_THEME,
+    filter_preferences: user.filter_preferences ?? {},
   });
 }
 
@@ -103,7 +108,7 @@ export async function updateMe(req: Request, res: Response) {
     throw new ApiError(401, "Not authenticated", "UNAUTHORIZED");
   }
 
-  const parseResult = updateThemePreferenceSchema.safeParse(req.body);
+  const parseResult = updateMeSchema.safeParse(req.body);
   if (!parseResult.success) {
     throw new ApiError(
       400,
@@ -115,10 +120,19 @@ export async function updateMe(req: Request, res: Response) {
 
   // Scoped to the caller's own row via the JWT identity — the request body
   // carries no user id and none would be honoured.
-  await updateUserThemePreference(
-    req.user.id,
-    parseResult.data.theme_preference
-  );
+  if (parseResult.data.theme_preference !== undefined) {
+    await updateUserThemePreference(
+      req.user.id,
+      parseResult.data.theme_preference
+    );
+  }
+
+  if (parseResult.data.filter_preferences !== undefined) {
+    await updateUserFilterPreferences(
+      req.user.id,
+      parseResult.data.filter_preferences
+    );
+  }
 
   const user = await findUserById(req.user.id);
   if (!user) {
@@ -139,6 +153,7 @@ export async function updateMe(req: Request, res: Response) {
       : null,
     roles: req.user.roles,
     theme_preference: user.theme_preference ?? DEFAULT_THEME,
+    filter_preferences: user.filter_preferences ?? {},
   });
 }
 

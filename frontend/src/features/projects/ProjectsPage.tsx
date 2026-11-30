@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Folder, Layers, LayoutGrid, List } from "lucide-react";
+import { Folder, Layers, LayoutGrid, List, RotateCcw } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -57,7 +57,7 @@ export default function ProjectsPage() {
   useBreadcrumbs([HOME_SEGMENT, { label: "Projects" }]);
   const navigate = useNavigate();
   const canManage = useHasRole(["admin"]);
-  const pagination = usePagination({ initialSort: "name", initialOrder: "asc" });
+  const pagination = usePagination({ pageKey: "projects", initialSort: "name", initialOrder: "asc" });
   const {
     data: projects = [],
     pagination: pageInfo,
@@ -172,6 +172,17 @@ export default function ProjectsPage() {
               <SelectItem value="all">All</SelectItem>
             </SelectContent>
           </Select>
+          {pagination.hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={pagination.resetFilters}
+              className="text-xs text-muted-foreground hover:text-foreground h-9 px-2 gap-1"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset filters
+            </Button>
+          )}
         </FilterBar>
 
         <div className="flex items-center gap-2">

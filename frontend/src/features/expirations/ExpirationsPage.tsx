@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
+import { RotateCcw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { RequireRole } from "@/components/auth/RequireRole";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -85,7 +86,12 @@ export default function ExpirationsPage() {
   const canEdit = useHasRole(["admin", "member"]);
   const canDelete = useHasRole(["admin"]);
 
-  const pagination = usePagination({ initialSort: "expiry_date", initialOrder: "asc" });
+  const pagination = usePagination({
+    pageKey: "expirations",
+    filterKeys: ["status", "type", "days_ahead", "client_id"],
+    initialSort: "expiry_date",
+    initialOrder: "asc",
+  });
 
   const status = pagination.getParam("status") ?? "all";
   const type = pagination.getParam("type") ?? "all";
@@ -378,6 +384,18 @@ export default function ExpirationsPage() {
           {daysAhead && (
             <Button variant="ghost" size="sm" onClick={() => setDaysAhead("all")}>
               Clear days filter
+            </Button>
+          )}
+
+          {pagination.hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={pagination.resetFilters}
+              className="text-xs text-muted-foreground hover:text-foreground h-9 px-2 gap-1"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset filters
             </Button>
           )}
         </FilterBar>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { RequireRole } from "@/components/auth/RequireRole";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { FilterBar } from "@/components/FilterBar";
@@ -54,7 +55,7 @@ const SORT_OPTIONS: { value: ClientSort; label: string }[] = [
 
 export default function ClientsPage() {
   useBreadcrumbs([HOME_SEGMENT, { label: "Clients" }]);
-  const pagination = usePagination({ initialSort: "name", initialOrder: "asc" });
+  const pagination = usePagination({ pageKey: "clients", initialSort: "name", initialOrder: "asc" });
   const {
     data: clients = [],
     pagination: pageInfo,
@@ -178,6 +179,17 @@ export default function ClientsPage() {
               <SelectItem value="true">Deleted</SelectItem>
             </SelectContent>
           </Select>
+          {pagination.hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={pagination.resetFilters}
+              className="text-xs text-muted-foreground hover:text-foreground h-9 px-2 gap-1"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset filters
+            </Button>
+          )}
         </FilterBar>
 
         <RequireRole roles={["admin"]}>

@@ -42,6 +42,19 @@ export type UpdateThemePreferenceInput = z.infer<
   typeof updateThemePreferenceSchema
 >;
 
+export const updateMeSchema = z
+  .object({
+    theme_preference: z.enum(["light", "dark"]).optional(),
+    filter_preferences: z.record(z.string(), z.any()).optional(),
+  })
+  .refine(
+    (data) =>
+      data.theme_preference !== undefined || data.filter_preferences !== undefined,
+    { message: "At least one preference field must be provided" }
+  );
+
+export type UpdateMeInput = z.infer<typeof updateMeSchema>;
+
 export const updateLinkedPersonSchema = z.object({
   people_id: z.string().uuid(),
 });

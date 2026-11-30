@@ -18,6 +18,7 @@ export interface AuthUser {
   /** Present on GET /auth/me (NULL resolved to "light" server-side); absent
    *  from the POST /auth/login payload. */
   theme_preference?: "light" | "dark";
+  filter_preferences?: Record<string, any>;
 }
 
 export interface RegistrationStatus {
@@ -79,7 +80,19 @@ async function hydrate() {
   }
 }
 
-export function useAuth() {
+export interface UseAuthReturn {
+  user: AuthUser | null;
+  roles: string[];
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  login: (username: string, password: string) => Promise<AuthUser>;
+  register: (username: string, password: string) => Promise<AuthUser>;
+  logout: () => Promise<void>;
+  updateLinkedPerson: (peopleId: string) => Promise<AuthUser>;
+  updateFilterPreferences?: (pageKey: string, preferences: Record<string, any>) => Promise<AuthUser>;
+}
+
+export function useAuth(): UseAuthReturn {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot);
 
   useEffect(() => {
@@ -141,6 +154,44 @@ export function useAuth() {
     return data.user;
   }, []);
 
+  const updateFilterPreferences = useCallback(
+    async (pageKey: string, preferences: Record<string, any>) => {
+      const current = state.user?.filter_preferences ?? {};
+      const nextFilterPrefs = {
+        ...current,
+        [pageKey]: preferences,
+      };
+
+      if (state.user) {
+        setState({
+          user: {
+            ...state.user,
+            filter_preferences: nextFilterPrefs,
+          },
+        });
+      }
+
+      try {
+        const { data } = await api.patch<AuthUser>("/auth/me", {
+          filter_preferences: {
+            [pageKey]: preferences,
+          },
+        });
+        setState({ user: data, status: "authenticated" });
+        return data;
+      } catch (err) {
+        try {
+          const me = await api.get<AuthUser>("/auth/me");
+          setState({ user: me.data, status: "authenticated" });
+        } catch {
+          // ignore
+        }
+        throw err;
+      }
+    },
+    []
+  );
+
   return {
     user: snapshot.user,
     roles: snapshot.user?.roles ?? [],
@@ -150,5 +201,6 @@ export function useAuth() {
     register,
     logout,
     updateLinkedPerson,
+    updateFilterPreferences,
   };
 }

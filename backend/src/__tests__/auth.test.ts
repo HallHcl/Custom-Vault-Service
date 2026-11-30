@@ -260,6 +260,31 @@ describe("PATCH /api/auth/me (theme preference)", () => {
     );
     expect(memberRow.rows[0].theme_preference).toBe("dark");
   });
+
+  it("persists filter_preferences and reflects them on GET /me", async () => {
+    const serversFilter = {
+      search: "web-server",
+      project_id: "test-proj-uuid",
+      sort: "created_at",
+      order: "desc",
+      deleted: "false",
+    };
+
+    const patchRes = await request(app)
+      .patch("/api/auth/me")
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ filter_preferences: { servers: serversFilter } });
+
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.filter_preferences).toEqual({
+      servers: serversFilter,
+    });
+
+    const meRes = await request(app)
+      .get("/api/auth/me")
+      .set("Authorization", `Bearer ${memberToken}`);
+    expect(meRes.body.filter_preferences.servers).toEqual(serversFilter);
+  });
 });
 
 describe("POST /api/auth/change-password", () => {

@@ -1,4 +1,5 @@
 import { FilterBar } from "@/components/FilterBar";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -9,6 +10,7 @@ import {
 } from "@/components/ui/select";
 import { ProjectPicker } from "@/components/ProjectPicker";
 import { ResourceTypeCombobox } from "./ResourceTypeCombobox";
+import { RotateCcw } from "lucide-react";
 import type { DeletedFilter, SortOrder } from "@/hooks/usePagination";
 
 interface Props {
@@ -25,6 +27,8 @@ interface Props {
   onOrderChange: (order: SortOrder | undefined) => void;
   deleted?: DeletedFilter;
   onDeletedChange?: (deleted: DeletedFilter) => void;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
 }
 
 export default function ResourceFilterBar({
@@ -39,6 +43,8 @@ export default function ResourceFilterBar({
   sortOptions,
   order,
   onOrderChange,
+  hasActiveFilters,
+  onResetFilters,
 }: Props) {
   return (
     <FilterBar>
@@ -87,6 +93,18 @@ export default function ResourceFilterBar({
           <SelectItem value="desc">Descending</SelectItem>
         </SelectContent>
       </Select>
+
+      {hasActiveFilters && onResetFilters && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onResetFilters}
+          className="text-xs text-muted-foreground hover:text-foreground h-9 px-2 gap-1"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          Reset filters
+        </Button>
+      )}
     </FilterBar>
   );
 }
