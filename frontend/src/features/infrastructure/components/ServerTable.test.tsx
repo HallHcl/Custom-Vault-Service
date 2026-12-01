@@ -1,31 +1,17 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import ServerTable from "./ServerTable";
 import type { Server } from "@/types";
-
-const apiPostMock = vi.fn();
-vi.mock("@/lib/api", () => ({
-  api: {
-    post: (...args: unknown[]) => apiPostMock(...args),
-  },
-  default: {
-    post: (...args: unknown[]) => apiPostMock(...args),
-  },
-}));
-
-vi.mock("./CredentialRefList", () => ({
-  default: () => <div data-testid="mock-cred-list">No credential references.</div>,
-}));
 
 const BASE_SERVER: Server = {
   id: "s1",
   environment_id: "e1",
   hostname: "srv-01",
   ip_address: "10.0.0.1",
-  tech_stack: ["node"],
-  monitoring_url: null,
-  notes: null,
+  tech_stack: ["node", "postgresql"],
+  monitoring_url: "https://zabbix.internal/host/1",
+  notes: "Primary app node",
   created_at: "2026-01-01T00:00:00.000Z",
   updated_at: "2026-01-01T00:00:00.000Z",
   deleted_at: null,
@@ -35,75 +21,55 @@ const BASE_SERVER: Server = {
   access_host: "root@10.0.0.1",
   access_port: 22,
   access_path: null,
+  os: "Ubuntu 22.04",
+  cpu: "4 vCPU",
+  memory: "16 GB",
+  disk: "200 GB",
 };
 
 describe("ServerTable", () => {
-  beforeEach(() => {
-    apiPostMock.mockReset();
-    apiPostMock.mockResolvedValue({ data: { success: true } });
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    });
-  });
-
-  it("renders access method and target when access_method is provided", () => {
+  it("renders Server, Type, IP (without copy button), Notes, and Details without an Access column", () => {
     render(
       <MemoryRouter>
         <ServerTable servers={[BASE_SERVER]} />
       </MemoryRouter>
     );
 
-    expect(screen.getByText("SSH")).toBeInTheDocument();
-    expect(screen.getByText("root@10.0.0.1:22")).toBeInTheDocument();
+    expect(screen.getByText("Server")).toBeInTheDocument();
+    expect(screen.getByText("Type")).toBeInTheDocument();
+    expect(screen.getByText("IP")).toBeInTheDocument();
+    expect(screen.getByText("Notes")).toBeInTheDocument();
+    expect(screen.getByText("Details")).toBeInTheDocument();
+    expect(screen.queryByText("Access")).not.toBeInTheDocument();
+    expect(screen.queryByText("Credentials")).not.toBeInTheDocument();
+
+    expect(screen.getByText("Srv 01")).toBeInTheDocument();
+    expect(screen.getByText("srv-01")).toBeInTheDocument();
+    expect(screen.getByText("Application")).toBeInTheDocument();
+    expect(screen.getByText("10.0.0.1")).toBeInTheDocument();
+    expect(screen.getByText("Primary app node")).toBeInTheDocument();
+
+    // Copy IP button and access target are intentionally omitted on Infrastructure table
+    expect(screen.queryByRole("button", { name: /copy/i })).not.toBeInTheDocument();
+    expect(screen.queryByText("root@10.0.0.1:22")).not.toBeInTheDocument();
   });
 
-  it("renders target even when access_method is null (e.g. user entered IP and username without connection type)", () => {
-    const serverWithoutMethod: Server = {
-      ...BASE_SERVER,
-      access_method: null,
-      access_host: "root@20.30.4.10",
-      access_port: null,
-    };
-
+  it("omits duplicate hostname subtext when hostname matches display_name", () => {
     render(
       <MemoryRouter>
-        <ServerTable servers={[serverWithoutMethod]} />
+        <ServerTable servers={[{ ...BASE_SERVER, hostname: "Srv 01" }]} />
       </MemoryRouter>
     );
 
-    expect(screen.queryByText("SSH")).not.toBeInTheDocument();
-    expect(screen.getByText("root@20.30.4.10")).toBeInTheDocument();
+    expect(screen.getAllByText("Srv 01")).toHaveLength(1);
   });
 
-  it("falls back to username@ip if access_host is empty", () => {
-    const serverFallback: Server = {
-      ...BASE_SERVER,
-      username: "admin",
-      ip_address: "192.168.1.50",
-      access_method: null,
-      access_host: "",
-      access_port: null,
-    };
-
-    render(
-      <MemoryRouter>
-        <ServerTable servers={[serverFallback]} />
-      </MemoryRouter>
-    );
-
-    expect(screen.getByText("admin@192.168.1.50")).toBeInTheDocument();
-  });
-
-  it("renders dash when server has no access host, username, or ip", () => {
+  it("renders dash when server has no ip_address, service_type, or notes", () => {
     const emptyServer: Server = {
       ...BASE_SERVER,
-      username: null,
       ip_address: null,
-      access_method: null,
-      access_host: "",
-      access_port: null,
+      service_type: null,
+      notes: null,
     };
 
     render(
@@ -112,122 +78,53 @@ describe("ServerTable", () => {
       </MemoryRouter>
     );
 
-    const dashes = screen.getAllByText("—");
-    expect(dashes.length).toBeGreaterThan(0);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3);
   });
 
-  it("renders encrypted password when expanded, and toggles plaintext", () => {
-    const serverWithCreds: Server = {
-      ...BASE_SERVER,
-      username: "root",
-      password: "secretPassword123",
-      encrypted_password: "enc_9f8a7b6c5d4e3f21",
-    };
-
-    render(
-      <MemoryRouter>
-        <ServerTable servers={[serverWithCreds]} />
-      </MemoryRouter>
-    );
-
-    // Initially collapsed
-    expect(screen.queryByText("Password:")).not.toBeInTheDocument();
-
-    // Click Show button
-    fireEvent.click(screen.getByRole("button", { name: "Show" }));
-
-    // Now hash password should be visible (username should not be displayed in credentials drawer)
-    expect(screen.queryByText("Username:")).not.toBeInTheDocument();
-    expect(screen.getByText("Password:")).toBeInTheDocument();
-    expect(screen.getByText("enc_9f8a7b6c5d4e3f21")).toBeInTheDocument();
-    expect(screen.queryByText("secretPassword123")).not.toBeInTheDocument();
-
-    // CopyButton should be present
-    expect(screen.getByRole("button", { name: /copy password/i })).toBeInTheDocument();
-
-    // Toggle Eye to show plaintext
-    fireEvent.click(screen.getByRole("button", { name: /show password/i }));
-    expect(screen.getByText("secretPassword123")).toBeInTheDocument();
-    expect(screen.queryByText("enc_9f8a7b6c5d4e3f21")).not.toBeInTheDocument();
-  });
-
-  it("logs reveal_password and copy_password when viewing or copying password from the drawer", async () => {
-    const serverWithCreds: Server = {
-      ...BASE_SERVER,
-      password: "secretPassword123",
-      encrypted_password: "enc_9f8a7b6c5d4e3f21",
-    };
-
-    render(
-      <MemoryRouter>
-        <ServerTable servers={[serverWithCreds]} />
-      </MemoryRouter>
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Show" }));
-
-    // Click copy password
-    const copyBtn = screen.getByRole("button", { name: /copy password/i });
-    fireEvent.click(copyBtn);
-
-    await waitFor(() => {
-      expect(apiPostMock).toHaveBeenCalledWith("/servers/s1/access-log", {
-        action_type: "copy_password",
-      });
-    });
-
-    // Click eye to reveal password
-    const eyeBtn = screen.getByRole("button", { name: /show password/i });
-    fireEvent.click(eyeBtn);
-
-    await waitFor(() => {
-      expect(apiPostMock).toHaveBeenCalledWith("/servers/s1/access-log", {
-        action_type: "reveal_password",
-      });
-    });
-  });
-
-  it("copies full SSH command from the Access column and logs copy_ssh_command", async () => {
+  it("expands Show details to display specs (OS, CPU, Memory, Disk), tech stack, and monitoring link", () => {
     render(
       <MemoryRouter>
         <ServerTable servers={[BASE_SERVER]} />
       </MemoryRouter>
     );
 
-    expect(screen.getByText("SSH")).toBeInTheDocument();
-    expect(screen.getByText("root@10.0.0.1:22")).toBeInTheDocument();
-
-    const copyBtn = screen.getByRole("button", { name: /copy ssh command/i });
-    fireEvent.click(copyBtn);
-
-    await waitFor(() => {
-      expect(apiPostMock).toHaveBeenCalledWith("/servers/s1/access-log", {
-        action_type: "copy_ssh_command",
-      });
-    });
-
-    // Opening Show credentials does NOT render the redundant SSH command box
     fireEvent.click(screen.getByRole("button", { name: "Show" }));
-    expect(screen.queryByText("SSH:")).not.toBeInTheDocument();
+
+    expect(screen.getByText("Specifications")).toBeInTheDocument();
+    expect(screen.getByText("Ubuntu 22.04")).toBeInTheDocument();
+    expect(screen.getByText("4 vCPU")).toBeInTheDocument();
+    expect(screen.getByText("16 GB")).toBeInTheDocument();
+    expect(screen.getByText("200 GB")).toBeInTheDocument();
+
+    expect(screen.getByText("Tech stack")).toBeInTheDocument();
+    expect(screen.getByText("node")).toBeInTheDocument();
+    expect(screen.getByText("postgresql")).toBeInTheDocument();
+
+    const monitoringLink = screen.getByRole("link", { name: /monitoring dashboard/i });
+    expect(monitoringLink).toHaveAttribute("href", "https://zabbix.internal/host/1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByText("Ubuntu 22.04")).not.toBeInTheDocument();
   });
 
-  it("renders audit trail link pointing to /activity?entity_type=server&entity_id=:id", () => {
-    const serverWithCreds: Server = {
+  it("shows empty details message when no specs, tech stack, or monitoring URL exist", () => {
+    const minimalServer: Server = {
       ...BASE_SERVER,
-      password: "secretPassword123",
+      os: null,
+      cpu: null,
+      memory: null,
+      disk: null,
+      tech_stack: [],
+      monitoring_url: null,
     };
 
     render(
       <MemoryRouter>
-        <ServerTable servers={[serverWithCreds]} />
+        <ServerTable servers={[minimalServer]} />
       </MemoryRouter>
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Show" }));
-
-    expect(screen.getByText(/all password reveals and copies are recorded in audit logs/i)).toBeInTheDocument();
-    const link = screen.getByRole("link", { name: /audit trail/i });
-    expect(link).toHaveAttribute("href", "/activity?entity_type=server&entity_id=s1");
+    expect(screen.getByText("No additional details recorded.")).toBeInTheDocument();
   });
 });
-
