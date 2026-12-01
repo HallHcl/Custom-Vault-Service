@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ResourceTypeCombobox } from "./components/ResourceTypeCombobox";
+import { ResourceTypeIcon } from "./components/ResourceTypeIcon";
 import { ErrorState } from "@/components/state/ErrorState";
 import { LoadingState } from "@/components/state/LoadingState";
 import { EmptyState } from "@/components/state/EmptyState";
@@ -519,18 +520,23 @@ export default function ResourceFormPage({ mode: modeProp }: ResourceFormPagePro
 
       <Card>
         <CardHeader>
-          <CardTitle asChild>
-            <h1>
-              {!isNewVersion ? "New resource" : isReverting ? "Revert to this version" : "Add new version"}
-            </h1>
-          </CardTitle>
-          <CardDescription>
-            {!isNewVersion
-              ? "Create a runbook, SOP, or other reference document."
-              : isReverting
-                ? "Pre-filled from an older version — edit if needed, then save to create a new version with this content."
-                : "Pre-filled with the current version's content — edit and save to record a new version."}
-          </CardDescription>
+          <div className="flex items-start gap-3">
+            <ResourceTypeIcon type={type || resource?.type} size="lg" className="mt-0.5" />
+            <div>
+              <CardTitle asChild>
+                <h1>
+                  {!isNewVersion ? "New resource" : isReverting ? "Revert to this version" : "Add new version"}
+                </h1>
+              </CardTitle>
+              <CardDescription>
+                {!isNewVersion
+                  ? "Create a runbook, SOP, inventory, or other reference document."
+                  : isReverting
+                    ? "Pre-filled from an older version — edit if needed, then save to create a new version with this content."
+                    : "Pre-filled with the current version's content — edit and save to record a new version."}
+              </CardDescription>
+            </div>
+          </div>
         </CardHeader>
 
         {showDuplicateConfirm ? (

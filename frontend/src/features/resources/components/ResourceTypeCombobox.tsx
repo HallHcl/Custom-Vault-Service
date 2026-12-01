@@ -19,9 +19,12 @@ import {
 import {
   RESOURCE_TYPES,
   RESOURCE_TYPE_LABELS,
+  SUGGESTED_CUSTOM_RESOURCE_TYPES,
+  getResourceTypeLabel,
 } from "@/lib/resourceTypes";
 import { useResourceTypes } from "@/hooks/useResources";
 import { formatTypeInput, capitalizeFirstLetter } from "@/lib/keyboardUtils";
+import { ResourceTypeIcon } from "./ResourceTypeIcon";
 
 export interface ResourceTypeComboboxProps {
   id?: string;
@@ -68,9 +71,15 @@ export function ResourceTypeCombobox({
   // Combine predefined types with fetched types, extraOptions, and current value
   const allTypes = React.useMemo(() => {
     const map = new Map<string, string>(); // lowercase key -> display label
-    // 1. Add standard presets
+    // 1. Add standard presets + suggested custom types (e.g. inventory)
     RESOURCE_TYPES.forEach((t) => {
       map.set(t.toLowerCase(), RESOURCE_TYPE_LABELS[t] || capitalizeFirstLetter(t));
+    });
+    SUGGESTED_CUSTOM_RESOURCE_TYPES.forEach((t) => {
+      const lower = t.trim().toLowerCase();
+      if (lower && !map.has(lower)) {
+        map.set(lower, getResourceTypeLabel(lower));
+      }
     });
     // 2. Add fetched types from backend
     fetchedTypes.forEach((t) => {
@@ -163,7 +172,12 @@ export function ResourceTypeCombobox({
             className
           )}
         >
-          <span className="truncate">{displayLabel}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            {value && value !== "all" && (
+              <ResourceTypeIcon type={value} size="sm" variant="plain" />
+            )}
+            <span className="truncate">{displayLabel}</span>
+          </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -230,8 +244,11 @@ export function ResourceTypeCombobox({
                       onSelect={() => handleSelect(t.value)}
                       className="justify-between"
                     >
-                      <span>{t.label}</span>
-                      {isSelected && <Check className="h-4 w-4 text-brand" />}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <ResourceTypeIcon type={t.value} size="sm" variant="plain" />
+                        <span className="truncate">{t.label}</span>
+                      </span>
+                      {isSelected && <Check className="h-4 w-4 shrink-0 text-brand" />}
                     </CommandItem>
                   );
                 })}

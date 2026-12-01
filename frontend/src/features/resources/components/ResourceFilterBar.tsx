@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/select";
 import { ProjectPicker } from "@/components/ProjectPicker";
 import { ResourceTypeCombobox } from "./ResourceTypeCombobox";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, Search } from "lucide-react";
 import type { DeletedFilter, SortOrder } from "@/hooks/usePagination";
 
 interface Props {
@@ -48,17 +48,23 @@ export default function ResourceFilterBar({
 }: Props) {
   return (
     <FilterBar>
-      <Input
-        placeholder="Search resources..."
-        value={search}
-        onChange={(e) => onSearchChange(e.target.value)}
-        className="w-56"
-      />
+      <div className="relative w-56">
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          placeholder="Search resources..."
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          className="w-full pl-8"
+        />
+      </div>
 
       <ResourceTypeCombobox
         value={type}
         onChange={onTypeChange}
-        className="w-40"
+        className="w-44"
       />
 
       <ProjectPicker

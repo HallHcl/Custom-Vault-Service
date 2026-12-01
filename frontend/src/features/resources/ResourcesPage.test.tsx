@@ -148,7 +148,23 @@ describe("ResourcesPage", () => {
     renderPage();
 
     expect(await screen.findByText("Deploy guide")).toBeInTheDocument();
-    expect(screen.getByText("runbook")).toBeInTheDocument();
+    expect(screen.getByText("Runbook")).toBeInTheDocument();
+    expect(document.querySelector('[data-resource-icon="runbook"]')).toBeInTheDocument();
+  });
+
+  it("renders inventory resources with the Inventory label and inventory icon", async () => {
+    const inventoryResource = {
+      ...ACTIVE_RESOURCE,
+      id: "r-inv",
+      type: "inventory",
+      title: "Rack A Hardware Inventory",
+    };
+    mockGetByPath({ resources: ok(paginated([inventoryResource])) });
+    renderPage();
+
+    expect(await screen.findByText("Rack A Hardware Inventory")).toBeInTheDocument();
+    expect(screen.getByText("Inventory")).toBeInTheDocument();
+    expect(document.querySelector('[data-resource-icon="inventory"]')).toBeInTheDocument();
   });
 
   it("renders an empty state when the list is empty", async () => {

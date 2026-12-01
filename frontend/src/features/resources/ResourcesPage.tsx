@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Download, FileText, History } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  FilePlus2,
+  FileText,
+  History,
+  Paperclip,
+  Plus,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { RequireRole } from "@/components/auth/RequireRole";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PaginationControls } from "@/components/PaginationControls";
@@ -27,6 +38,7 @@ import { useProjects } from "@/hooks/useProjects";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ResourceFilterBar from "./components/ResourceFilterBar";
 import ResourceFileTable from "./components/ResourceFileTable";
+import { ResourceTypeBadge, ResourceTypeIcon } from "./components/ResourceTypeIcon";
 import VersionHistoryPanel from "./components/VersionHistoryPanel";
 import { AttachmentGallery } from "./components/AttachmentGallery";
 import { useResourceAttachments } from "@/hooks/useResourceAttachments";
@@ -204,7 +216,10 @@ export default function ResourcesPage() {
             title="Resources"
             actions={
               <RequireRole roles={["admin", "member"]}>
-                <Button onClick={() => navigate("/resources/new")}>New resource</Button>
+                <Button onClick={() => navigate("/resources/new")} className="gap-1.5">
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  New resource
+                </Button>
               </RequireRole>
             }
           />
@@ -275,26 +290,34 @@ export default function ResourcesPage() {
 
           <Card>
             <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b pb-4">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-xl">
-                  {selected.title}
-                  {isDeletedSelected && <Badge variant="neutral">Deleted</Badge>}
-                </CardTitle>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <Badge variant="outline">{selected.type}</Badge>
-                  {selected.category && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-muted/40 border border-border/50 text-[11px]">
-                      {selected.category}
-                    </span>
-                  )}
-                  {selectedProject && (
-                    <span>
-                      Project: <strong className="text-foreground">{selectedProject.name}</strong>
-                    </span>
-                  )}
-                  {selected.current_version?.version_number && (
-                    <span className="font-mono">v{selected.current_version.version_number}</span>
-                  )}
+              <div className="flex items-start gap-3.5 min-w-0">
+                <ResourceTypeIcon
+                  type={selected.type}
+                  size="lg"
+                  muted={isDeletedSelected}
+                  className="mt-0.5"
+                />
+                <div className="min-w-0">
+                  <CardTitle className="flex flex-wrap items-center gap-2 text-xl">
+                    <span className="break-words">{selected.title}</span>
+                    {isDeletedSelected && <Badge variant="neutral">Deleted</Badge>}
+                  </CardTitle>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <ResourceTypeBadge type={selected.type} muted={isDeletedSelected} />
+                    {selected.category && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded bg-muted/40 border border-border/50 text-[11px]">
+                        {selected.category}
+                      </span>
+                    )}
+                    {selectedProject && (
+                      <span>
+                        Project: <strong className="text-foreground">{selectedProject.name}</strong>
+                      </span>
+                    )}
+                    {selected.current_version?.version_number && (
+                      <span className="font-mono">v{selected.current_version.version_number}</span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -308,7 +331,8 @@ export default function ResourcesPage() {
                       </p>
                     }
                   >
-                    <Button variant="secondary" size="sm" onClick={handleRestore}>
+                    <Button variant="secondary" size="sm" onClick={handleRestore} className="gap-1.5">
+                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
                       Restore
                     </Button>
                   </RequireRole>
@@ -321,18 +345,25 @@ export default function ResourcesPage() {
                       className="flex items-center gap-1.5"
                       aria-label="History"
                     >
-                      <History className="h-4 w-4" />
+                      <History className="h-4 w-4" aria-hidden="true" />
                       History
                     </Button>
 
                     <RequireRole roles={["admin", "member"]}>
-                      <Button variant="secondary" size="sm" onClick={openAddVersion}>
+                      <Button variant="secondary" size="sm" onClick={openAddVersion} className="gap-1.5">
+                        <FilePlus2 className="h-4 w-4" aria-hidden="true" />
                         Add version
                       </Button>
                     </RequireRole>
 
                     <RequireRole roles={["admin"]}>
-                      <Button variant="ghost" size="sm" onClick={() => setDeleteConfirmOpen(true)}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeleteConfirmOpen(true)}
+                        className="gap-1.5 text-muted-foreground hover:text-destructive"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                         Delete
                       </Button>
                     </RequireRole>
@@ -442,9 +473,10 @@ export default function ResourcesPage() {
                             href={resourceDetail.current_version.external_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-sm text-brand underline underline-offset-2 break-all"
+                            className="inline-flex items-center gap-1.5 text-sm text-brand underline underline-offset-2 break-all"
                           >
-                            {resourceDetail.current_version.external_url}
+                            <span>{resourceDetail.current_version.external_url}</span>
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           </a>
                         </div>
                       )}
@@ -460,7 +492,8 @@ export default function ResourcesPage() {
 
                   {attachments.length > 0 && (
                     <div className="space-y-3 pt-2">
-                      <h3 className="text-sm font-semibold text-foreground">
+                      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                        <Paperclip className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                         Diagrams &amp; Attachments
                       </h3>
                       <AttachmentGallery resourceId={selected.id} readOnly />

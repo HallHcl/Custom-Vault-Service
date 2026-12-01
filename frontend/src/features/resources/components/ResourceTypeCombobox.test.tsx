@@ -80,4 +80,16 @@ describe("ResourceTypeCombobox", () => {
     fireEvent.click(addOption);
     expect(onChange).toHaveBeenCalledWith("Docker");
   });
+
+  it("includes Inventory as a preset option with its icon", async () => {
+    const onChange = vi.fn();
+    render(<ResourceTypeCombobox onChange={onChange} />);
+
+    fireEvent.click(screen.getByRole("combobox"));
+    const inventoryOption = await screen.findByRole("option", { name: "Inventory" });
+    expect(inventoryOption).toBeInTheDocument();
+
+    fireEvent.click(inventoryOption);
+    expect(onChange).toHaveBeenCalledWith("inventory");
+  });
 });

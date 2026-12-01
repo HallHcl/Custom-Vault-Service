@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { RESOURCE_TYPE_LABELS, RESOURCE_TYPES, validateResourceContentFields } from "./resourceTypes";
+import {
+  RESOURCE_TYPE_LABELS,
+  RESOURCE_TYPES,
+  getResourceTypeLabel,
+  resolveResourceTypeIconKey,
+  validateResourceContentFields,
+} from "./resourceTypes";
 
 describe("RESOURCE_TYPES", () => {
   it("has exactly the 7 real values verified from the backend enum (not the 5-value list from earlier docs)", () => {
@@ -55,5 +61,28 @@ describe("validateResourceContentFields", () => {
 
   it("has no external_url requirement for non-link types", () => {
     expect(validateResourceContentFields("runbook", "some content", "").external_url).toBeUndefined();
+  });
+});
+
+describe("getResourceTypeLabel & resolveResourceTypeIconKey", () => {
+  it("resolves distinct icon keys for the 7 core types and inventory", () => {
+    expect(resolveResourceTypeIconKey("runbook")).toBe("runbook");
+    expect(resolveResourceTypeIconKey("sop")).toBe("sop");
+    expect(resolveResourceTypeIconKey("architecture")).toBe("architecture");
+    expect(resolveResourceTypeIconKey("troubleshooting")).toBe("troubleshooting");
+    expect(resolveResourceTypeIconKey("faq")).toBe("faq");
+    expect(resolveResourceTypeIconKey("link")).toBe("link");
+    expect(resolveResourceTypeIconKey("pdf")).toBe("pdf");
+    expect(resolveResourceTypeIconKey("inventory")).toBe("inventory");
+    expect(getResourceTypeLabel("inventory")).toBe("Inventory");
+  });
+
+  it("maps common custom types via keyword heuristics and falls back to custom", () => {
+    expect(resolveResourceTypeIconKey("Hardware Inventory")).toBe("inventory");
+    expect(resolveResourceTypeIconKey("Docker")).toBe("container");
+    expect(resolveResourceTypeIconKey("SSL Certificate")).toBe("security");
+    expect(resolveResourceTypeIconKey("Zabbix")).toBe("monitoring");
+    expect(resolveResourceTypeIconKey("Miscellaneous")).toBe("custom");
+    expect(getResourceTypeLabel("docker")).toBe("Docker");
   });
 });

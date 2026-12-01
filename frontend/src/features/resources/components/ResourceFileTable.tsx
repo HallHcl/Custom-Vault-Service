@@ -1,14 +1,5 @@
 import { useMemo } from "react";
-import {
-  AlertTriangle,
-  BookOpen,
-  ChevronRight,
-  ExternalLink,
-  FileCode,
-  FileText,
-  HelpCircle,
-  Layers,
-} from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -19,35 +10,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import type { ResourceListItem, ResourceType } from "@/hooks/useResources";
+import type { ResourceListItem } from "@/hooks/useResources";
 import { useProjects } from "@/hooks/useProjects";
 import { DELETED_CARD_TEXT, DELETED_ROW_TEXT } from "@/test/deletedRow";
+import { ResourceTypeBadge, ResourceTypeIcon } from "./ResourceTypeIcon";
 
 interface Props {
   resources: ResourceListItem[];
   selectedId?: string;
   onSelect: (resource: ResourceListItem) => void;
-}
-
-function getResourceIcon(type: ResourceType) {
-  switch (type) {
-    case "runbook":
-      return <BookOpen className="h-4 w-4 text-brand shrink-0" />;
-    case "sop":
-      return <FileText className="h-4 w-4 text-emerald-500 shrink-0" />;
-    case "architecture":
-      return <Layers className="h-4 w-4 text-blue-500 shrink-0" />;
-    case "troubleshooting":
-      return <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />;
-    case "faq":
-      return <HelpCircle className="h-4 w-4 text-purple-500 shrink-0" />;
-    case "link":
-      return <ExternalLink className="h-4 w-4 text-cyan-500 shrink-0" />;
-    case "pdf":
-      return <FileCode className="h-4 w-4 text-rose-500 shrink-0" />;
-    default:
-      return <FileText className="h-4 w-4 text-muted-foreground shrink-0" />;
-  }
 }
 
 export function ResourceFileTable({ resources, selectedId, onSelect }: Props) {
@@ -98,7 +69,7 @@ export function ResourceFileTable({ resources, selectedId, onSelect }: Props) {
                       isDeleted && DELETED_CARD_TEXT
                     )}
                   >
-                    {getResourceIcon(resource.type)}
+                    <ResourceTypeIcon type={resource.type} size="md" muted={isDeleted} />
                     <span
                       className={cn(
                         "truncate font-medium text-sm text-foreground group-hover:text-brand",
@@ -116,9 +87,7 @@ export function ResourceFileTable({ resources, selectedId, onSelect }: Props) {
                 </TableCell>
 
                 <TableCell>
-                  <Badge variant="outline" className="font-normal text-xs">
-                    {resource.type}
-                  </Badge>
+                  <ResourceTypeBadge type={resource.type} muted={isDeleted} />
                 </TableCell>
 
                 <TableCell className="text-xs text-muted-foreground truncate">

@@ -16,6 +16,13 @@ export const RESOURCE_TYPES: ResourceType[] = [
   "pdf",
 ];
 
+/**
+ * Additional common custom resource types surfaced in UI pickers (migration 016
+ * widened resources.type from ENUM to TEXT, so these don't alter backend validation
+ * or RESOURCE_TYPES).
+ */
+export const SUGGESTED_CUSTOM_RESOURCE_TYPES: string[] = ["inventory"];
+
 export const RESOURCE_TYPE_LABELS: Record<string, string> = {
   runbook: "Runbook",
   sop: "SOP",
@@ -24,7 +31,101 @@ export const RESOURCE_TYPE_LABELS: Record<string, string> = {
   faq: "FAQ",
   link: "Link",
   pdf: "PDF",
+  inventory: "Inventory",
 };
+
+export type ResourceTypeIconKey =
+  | "runbook"
+  | "sop"
+  | "architecture"
+  | "troubleshooting"
+  | "faq"
+  | "link"
+  | "pdf"
+  | "inventory"
+  | "container"
+  | "security"
+  | "credential"
+  | "spreadsheet"
+  | "monitoring"
+  | "guide"
+  | "custom";
+
+/** Returns the human-friendly display label for a built-in or custom resource type. */
+export function getResourceTypeLabel(type: string | undefined): string {
+  const trimmed = type?.trim();
+  if (!trimmed) return "Resource";
+  const lower = trimmed.toLowerCase();
+  if (RESOURCE_TYPE_LABELS[lower]) {
+    return RESOURCE_TYPE_LABELS[lower];
+  }
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+/**
+ * Maps a built-in or custom resource type string to a semantic icon key.
+ * Built-in types match first; custom types fall back to keyword heuristics
+ * (e.g. inventory, docker, cert, zabbix) before returning "custom".
+ */
+export function resolveResourceTypeIconKey(type: string | undefined): ResourceTypeIconKey {
+  const normalized = type?.trim().toLowerCase() ?? "";
+  if (!normalized) return "custom";
+
+  switch (normalized) {
+    case "runbook":
+      return "runbook";
+    case "sop":
+      return "sop";
+    case "architecture":
+      return "architecture";
+    case "troubleshooting":
+      return "troubleshooting";
+    case "faq":
+      return "faq";
+    case "link":
+      return "link";
+    case "pdf":
+      return "pdf";
+    case "inventory":
+      return "inventory";
+  }
+
+  if (/(inventor|asset|stock|hardware|equipment|device)/.test(normalized)) {
+    return "inventory";
+  }
+  if (/(docker|container|k8s|kubernetes|pod|helm)/.test(normalized)) {
+    return "container";
+  }
+  if (/(cert|ssl|tls|vpn|security|firewall|auth)/.test(normalized)) {
+    return "security";
+  }
+  if (/(secret|cred|password|token|key)/.test(normalized)) {
+    return "credential";
+  }
+  if (/(network|topology|diagram|infra|arch)/.test(normalized)) {
+    return "architecture";
+  }
+  if (/(excel|sheet|csv|table|matrix)/.test(normalized)) {
+    return "spreadsheet";
+  }
+  if (/(zabbix|monitor|alert|metric|grafana|prometheus)/.test(normalized)) {
+    return "monitoring";
+  }
+  if (/(guide|manual|wiki|doc|note|handbook)/.test(normalized)) {
+    return "guide";
+  }
+  if (/(faq|q&a|question)/.test(normalized)) {
+    return "faq";
+  }
+  if (/(trouble|debug|incident|fix|issue)/.test(normalized)) {
+    return "troubleshooting";
+  }
+  if (/(url|link|web|bookmark)/.test(normalized)) {
+    return "link";
+  }
+
+  return "custom";
+}
 
 // Server-enforced (assertTypeRequirements in resources.service.ts,
 // mirrored in createResourceSchema's superRefine): these 4 types require
