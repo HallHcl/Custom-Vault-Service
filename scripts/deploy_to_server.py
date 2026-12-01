@@ -134,11 +134,27 @@ def main():
     ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
 
     try:
+        # First try binding via local Wi-Fi interface if available (handles VPN routing)
+        sock = None
+        for local_ip in [os.getenv("DEPLOY_LOCAL_IP", "192.168.1.70"), None]:
+            try:
+                import socket
+                s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                if local_ip:
+                    s.bind((local_ip, 0))
+                s.settimeout(5)
+                s.connect((SERVER_HOST, SERVER_PORT))
+                sock = s
+                break
+            except Exception:
+                continue
+
         ssh.connect(
             hostname=SERVER_HOST,
             port=SERVER_PORT,
             username=SERVER_USER,
             password=SERVER_PASSWORD,
+            sock=sock,
             timeout=10,
         )
         success_log("Connected to server successfully.")

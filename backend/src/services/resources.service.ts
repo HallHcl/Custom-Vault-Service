@@ -99,7 +99,7 @@ export async function listResources(params: ListResourcesParams): Promise<ListRe
 
   if (params.type) {
     values.push(params.type);
-    conditions.push(`r.type = $${values.length}`);
+    conditions.push(`LOWER(r.type) = LOWER($${values.length})`);
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
