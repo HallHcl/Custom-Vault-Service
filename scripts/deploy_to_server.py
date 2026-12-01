@@ -1,5 +1,6 @@
 import os
 import sys
+import stat
 import posixpath
 from pathlib import Path
 import paramiko
@@ -111,6 +112,37 @@ def sync_files(sftp: paramiko.SFTPClient):
 
     log(f"Synced {uploaded_count} updated/new file(s) to remote server.")
 
+
+def prune_remote_dir(sftp: paramiko.SFTPClient, local_dir: Path, remote_dir: str) -> int:
+    """Remove stale files/directories under source directories that were deleted locally."""
+    removed_count = 0
+    try:
+        entries = sftp.listdir_attr(remote_dir)
+    except IOError:
+        return 0
+
+    for entry in entries:
+        remote_entry_path = posixpath.join(remote_dir, entry.filename)
+        local_entry_path = local_dir / entry.filename
+        if stat.S_ISDIR(entry.st_mode):
+            if entry.filename in IGNORED_DIRS:
+                continue
+            removed_count += prune_remote_dir(sftp, local_entry_path, remote_entry_path)
+            if not local_entry_path.exists():
+                try:
+                    sftp.rmdir(remote_entry_path)
+                except IOError:
+                    pass
+        else:
+            if not local_entry_path.exists():
+                try:
+                    sftp.remove(remote_entry_path)
+                    removed_count += 1
+                except IOError as ex:
+                    error_log(f"Failed to remove stale file {remote_entry_path}: {ex}")
+    return removed_count
+
+
 def execute_remote_cmd(ssh: paramiko.SSHClient, cmd: str) -> int:
     log(f"Running on {SERVER_HOST}:\n  {cmd}")
     stdin, stdout, stderr = ssh.exec_command(cmd, get_pty=True)
@@ -159,10 +191,19 @@ def main():
         )
         success_log("Connected to server successfully.")
 
-        # 1. Sync project source code
+        # 1. Sync project source code and prune deleted source files
         sftp = ssh.open_sftp()
         try:
             sync_files(sftp)
+            removed = 0
+            for src_rel in ("backend/src", "frontend/src"):
+                removed += prune_remote_dir(
+                    sftp,
+                    REPO_ROOT / src_rel,
+                    posixpath.join(REMOTE_DIR, src_rel),
+                )
+            if removed > 0:
+                log(f"Removed {removed} stale source file(s) from remote server.")
         finally:
             sftp.close()
 
