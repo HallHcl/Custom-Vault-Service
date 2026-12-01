@@ -185,6 +185,7 @@ export const ProjectSchema = z
     name: z.string(),
     description: z.string().nullable(),
     owner_status: z.string(),
+    tech_stack: z.array(z.string()),
     created_at: z.string().datetime(),
     updated_at: z.string().datetime(),
     deleted_at: z.string().datetime().nullable(),
@@ -196,6 +197,43 @@ export const ProjectDetailSchema = ProjectSchema.extend({
 }).openapi("ProjectDetail");
 
 const ProjectRefSchema = z.object({ id: z.string().uuid(), name: z.string() });
+
+export const ProjectTechStackEnvSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string(),
+  })
+  .openapi("ProjectTechStackEnv");
+
+export const ProjectTechStackServerSchema = z
+  .object({
+    id: z.string().uuid(),
+    display_name: z.string(),
+    hostname: z.string(),
+    environment_id: z.string().uuid(),
+    environment_name: z.string(),
+    service_type: z.string().nullable(),
+  })
+  .openapi("ProjectTechStackServer");
+
+export const ProjectTechStackItemSchema = z
+  .object({
+    key: z.string(),
+    name: z.string(),
+    sources: z.array(z.enum(["project", "server"])),
+    server_count: z.number().int(),
+    environments: z.array(ProjectTechStackEnvSchema),
+    servers: z.array(ProjectTechStackServerSchema),
+  })
+  .openapi("ProjectTechStackItem");
+
+export const ProjectTechStackResponseSchema = z
+  .object({
+    project_id: z.string().uuid(),
+    manual_tech_stack: z.array(z.string()),
+    items: z.array(ProjectTechStackItemSchema),
+  })
+  .openapi("ProjectTechStackResponse");
 
 export const EnvironmentStatusSchema = z
   .enum(["implementation", "warranty", "in_operation", "on_hold", "decommissioned"])

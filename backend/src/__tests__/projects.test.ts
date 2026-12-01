@@ -15,6 +15,7 @@ const MEMBER_PASSWORD = "memberPass123";
 let adminToken: string;
 let memberToken: string;
 let memberUserId: string;
+let memberPersonId: string;
 
 let clientId: string;
 let clientName: string;
@@ -50,10 +51,16 @@ beforeAll(async () => {
   }
   const memberRoleId = roleRow.rows[0].id;
 
+  const personRow = await pool.query<{ id: string }>(
+    `INSERT INTO people (name, type) VALUES ($1, 'internal_engineer') RETURNING id`,
+    [`Test Member Projects ${RUN_ID}`]
+  );
+  memberPersonId = personRow.rows[0].id;
+
   const memberHash = await bcrypt.hash(MEMBER_PASSWORD, 10);
   const memberRow = await pool.query<{ id: string }>(
-    `INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id`,
-    [MEMBER_USERNAME, `${MEMBER_USERNAME}@example.com`, memberHash]
+    `INSERT INTO users (people_id, username, email, password_hash) VALUES ($1, $2, $3, $4) RETURNING id`,
+    [memberPersonId, MEMBER_USERNAME, `${MEMBER_USERNAME}@example.com`, memberHash]
   );
   memberUserId = memberRow.rows[0].id;
   await pool.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
@@ -92,6 +99,7 @@ afterAll(async () => {
   }
   await pool.query(`DELETE FROM user_roles WHERE user_id = $1`, [memberUserId]);
   await pool.query(`DELETE FROM users WHERE id = $1`, [memberUserId]);
+  await pool.query(`UPDATE people SET deleted_at = now() WHERE id = $1`, [memberPersonId]);
   await pool.end();
 });
 
@@ -298,5 +306,132 @@ describe("GET /api/projects/:id (parent client inline)", () => {
 
     expect(getRes.status).toBe(200);
     expect(getRes.body.client).toEqual({ id: clientId, name: clientName });
+  });
+});
+
+describe("GET & PUT /api/projects/:id/tech-stack", () => {
+  it("aggregates active server tech stacks case-insensitively with project-level manual entries", async () => {
+    const createRes = await createProjectAsAdmin({
+      client_id: clientId,
+      name: `${PREFIX}TechStackProj`,
+      tech_stack: ["Cloudflare", "nginx"],
+    });
+    expect(createRes.status).toBe(201);
+    const project = createRes.body;
+
+    // Create two environments (one active, one soft-deleted)
+    const prodEnvRes = await request(app)
+      .post("/api/environments")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ project_id: project.id, name: "PROD", status: "in_operation" });
+    expect(prodEnvRes.status).toBe(201);
+    const prodEnvId = prodEnvRes.body.id;
+
+    const deletedEnvRes = await request(app)
+      .post("/api/environments")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ project_id: project.id, name: "UAT", status: "decommissioned" });
+    expect(deletedEnvRes.status).toBe(201);
+    const deletedEnvId = deletedEnvRes.body.id;
+
+    // Create two active servers in prod with differing casing ("Nginx" and "nginx")
+    const s1 = await request(app)
+      .post("/api/servers")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        environment_id: prodEnvId,
+        display_name: "Web 01",
+        hostname: "web-01.local",
+        tech_stack: ["Nginx", "PostgreSQL"],
+      });
+    expect(s1.status).toBe(201);
+
+    const s2 = await request(app)
+      .post("/api/servers")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        environment_id: prodEnvId,
+        display_name: "Web 02",
+        hostname: "web-02.local",
+        tech_stack: ["nginx", "postgresql", "Redis"],
+      });
+    expect(s2.status).toBe(201);
+
+    // Create a soft-deleted server and a server in a deleted env — both must be excluded
+    const deletedSrv = await request(app)
+      .post("/api/servers")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        environment_id: prodEnvId,
+        display_name: "Deleted Web",
+        hostname: "del.local",
+        tech_stack: ["Apache"],
+      });
+    expect(deletedSrv.status).toBe(201);
+    await request(app)
+      .delete(`/api/servers/${deletedSrv.body.id}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    const srvInDeletedEnv = await request(app)
+      .post("/api/servers")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({
+        environment_id: deletedEnvId,
+        display_name: "Legacy Box",
+        hostname: "legacy.local",
+        tech_stack: ["MySQL"],
+      });
+    expect(srvInDeletedEnv.status).toBe(201);
+    await request(app)
+      .delete(`/api/environments/${deletedEnvId}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    const getStackRes = await request(app)
+      .get(`/api/projects/${project.id}/tech-stack`)
+      .set("Authorization", `Bearer ${memberToken}`);
+
+    expect(getStackRes.status).toBe(200);
+    expect(getStackRes.body.project_id).toBe(project.id);
+    expect(getStackRes.body.manual_tech_stack).toEqual(["Cloudflare", "nginx"]);
+
+    const byKey = new Map<string, { name: string; sources: string[]; server_count: number }>(
+      getStackRes.body.items.map((item: { key: string; name: string; sources: string[]; server_count: number }) => [
+        item.key,
+        item,
+      ])
+    );
+
+    expect(byKey.get("nginx")).toMatchObject({
+      name: "Nginx",
+      server_count: 2,
+    });
+    expect(byKey.get("nginx")?.sources.sort()).toEqual(["project", "server"]);
+
+    expect(byKey.get("postgresql")).toMatchObject({
+      name: "PostgreSQL",
+      server_count: 2,
+      sources: ["server"],
+    });
+    expect(byKey.get("redis")).toMatchObject({
+      name: "Redis",
+      server_count: 1,
+      sources: ["server"],
+    });
+    expect(byKey.get("cloudflare")).toMatchObject({
+      name: "Cloudflare",
+      server_count: 0,
+      sources: ["project"],
+    });
+    expect(byKey.has("apache")).toBe(false);
+    expect(byKey.has("mysql")).toBe(false);
+
+    // Member can update project-level manual tech stack
+    const putRes = await request(app)
+      .put(`/api/projects/${project.id}/tech-stack`)
+      .set("Authorization", `Bearer ${memberToken}`)
+      .send({ tech_stack: ["Cloudflare", "cloudflare", "S3"] });
+
+    expect(putRes.status).toBe(200);
+    expect(putRes.body.manual_tech_stack).toEqual(["Cloudflare", "S3"]);
   });
 });

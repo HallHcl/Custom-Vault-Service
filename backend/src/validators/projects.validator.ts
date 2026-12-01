@@ -10,6 +10,7 @@ export const createProjectSchema = z.object({
   name: z.string().min(1).max(200),
   description: z.string().optional(),
   owner_status: z.string().optional().default("active"),
+  tech_stack: z.array(z.string().trim().min(1).max(100)).optional().default([]),
 });
 
 // client_id is intentionally omitted: re-parenting a project to a different
@@ -19,7 +20,12 @@ export const updateProjectSchema = z.object({
   name: z.string().min(1).max(200).optional(),
   description: z.string().optional(),
   owner_status: z.string().optional(),
+  tech_stack: z.array(z.string().trim().min(1).max(100)).optional(),
   updated_at: z.string().min(1),
+});
+
+export const updateProjectTechStackSchema = z.object({
+  tech_stack: z.array(z.string().trim().min(1).max(100)),
 });
 
 export const listProjectsQuerySchema = z.object({
@@ -34,4 +40,5 @@ export const listProjectsQuerySchema = z.object({
 
 export type CreateProjectInput = z.infer<typeof createProjectSchema>;
 export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
+export type UpdateProjectTechStackInput = z.infer<typeof updateProjectTechStackSchema>;
 export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>;

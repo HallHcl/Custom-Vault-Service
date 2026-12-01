@@ -17,6 +17,7 @@ import {
   ProjectListResponseSchema,
   ProjectPersonEntrySchema,
   ProjectSchema,
+  ProjectTechStackResponseSchema,
   ResourceDetailSchema,
   ResourceListResponseSchema,
   ResourceSchema,
@@ -42,7 +43,11 @@ import {
 } from "./schemas";
 import { loginSchema, registerSchema, changePasswordSchema } from "../validators/auth.validator";
 import { createClientSchema, updateClientSchema } from "../validators/clients.validator";
-import { createProjectSchema, updateProjectSchema } from "../validators/projects.validator";
+import {
+  createProjectSchema,
+  updateProjectSchema,
+  updateProjectTechStackSchema,
+} from "../validators/projects.validator";
 import { addProjectPersonSchema } from "../validators/projectPeople.validator";
 import { createEnvironmentSchema, updateEnvironmentSchema } from "../validators/environments.validator";
 import { createServerSchema, logServerAccessSchema, updateServerSchema } from "../validators/servers.validator";
@@ -403,6 +408,32 @@ registry.registerPath({
   security: bearerAuth,
   request: { params: IdParam },
   responses: { 200: ok("Project restored", ProjectSchema), ...errors(401, 403, 404, 409) },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/projects/{id}/tech-stack",
+  tags: ["Projects"],
+  operationId: "getProjectTechStack",
+  summary:
+    "Get aggregated project-level tech stack (active server rollups + manual project entries)",
+  security: bearerAuth,
+  request: { params: IdParam },
+  responses: { 200: ok("Project tech stack", ProjectTechStackResponseSchema), ...errors(401, 404) },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/api/projects/{id}/tech-stack",
+  tags: ["Projects"],
+  operationId: "updateProjectTechStack",
+  summary: "Update manual project-level tech stack entries (admin or member)",
+  security: bearerAuth,
+  request: { params: IdParam, body: { required: true, ...json(updateProjectTechStackSchema) } },
+  responses: {
+    200: ok("Project tech stack updated", ProjectTechStackResponseSchema),
+    ...errors(400, 401, 403, 404),
+  },
 });
 
 // ---------------------------------------------------------------------------

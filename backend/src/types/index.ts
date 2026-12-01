@@ -104,6 +104,7 @@ export interface Project {
   name: string;
   description: string | null;
   owner_status: string;
+  tech_stack: string[];
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

@@ -1,8 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient, unwrapApiResult } from "@/api/client";
+import type { components } from "@/api/generated/schema";
 import type { PaginationParams } from "./usePagination";
 
 const KEY = "projects";
+
+export type ProjectTechStackResponse = components["schemas"]["ProjectTechStackResponse"];
+export type ProjectTechStackItem = components["schemas"]["ProjectTechStackItem"];
+export type ProjectTechStackServer = components["schemas"]["ProjectTechStackServer"];
 
 /** Matches the `sort` values GET /projects actually accepts. */
 export type ProjectSort = "name" | "created_at" | "updated_at";
@@ -67,6 +72,7 @@ export function useCreateProject() {
       name: string;
       description?: string;
       owner_status?: string;
+      tech_stack?: string[];
     }) => {
       const result = await apiClient.POST("/api/projects", { body: input });
       return unwrapApiResult(result);
@@ -86,7 +92,13 @@ export function useUpdateProject() {
       data,
     }: {
       id: string;
-      data: { name?: string; description?: string; owner_status?: string; updated_at: string };
+      data: {
+        name?: string;
+        description?: string;
+        owner_status?: string;
+        tech_stack?: string[];
+        updated_at: string;
+      };
     }) => {
       const result = await apiClient.PATCH("/api/projects/{id}", {
         params: { path: { id } },
@@ -121,5 +133,36 @@ export function useRestoreProject() {
       return unwrapApiResult(result);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+  });
+}
+
+export function useProjectTechStack(id: string | undefined, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: [KEY, id, "tech-stack"],
+    queryFn: async () => {
+      const result = await apiClient.GET("/api/projects/{id}/tech-stack", {
+        params: { path: { id: id as string } },
+      });
+      return unwrapApiResult(result);
+    },
+    enabled: Boolean(id) && (options.enabled ?? true),
+  });
+}
+
+export function useUpdateProjectTechStack() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, tech_stack }: { id: string; tech_stack: string[] }) => {
+      const result = await apiClient.PUT("/api/projects/{id}/tech-stack", {
+        params: { path: { id } },
+        body: { tech_stack },
+      });
+      return unwrapApiResult(result);
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [KEY, variables.id, "tech-stack"] });
+      queryClient.invalidateQueries({ queryKey: [KEY, variables.id] });
+      queryClient.invalidateQueries({ queryKey: [KEY] });
+    },
   });
 }

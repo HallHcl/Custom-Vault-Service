@@ -1,13 +1,7 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
-  AlertTriangle,
-  BookOpen,
-  ExternalLink,
-  FileCode,
-  FileText,
   Folder,
-  HelpCircle,
   Layers,
   Plus,
   Server,
@@ -26,36 +20,17 @@ import { EmptyState } from "@/components/state/EmptyState";
 import { RelatedCount } from "@/components/RelatedCount";
 import ProjectFormDialog from "./components/ProjectFormDialog";
 import ProjectRoster from "./components/ProjectRoster";
+import ProjectTechStackTab from "./components/ProjectTechStackTab";
 import EnvironmentFormDialog from "@/features/environments/components/EnvironmentFormDialog";
-import { useProject } from "@/hooks/useProjects";
+import { useProject, useProjectTechStack } from "@/hooks/useProjects";
 import {
   useEnvironments,
   environmentStatusLabel,
 } from "@/hooks/useEnvironments";
 import { SERVERS_PER_ENVIRONMENT, useChildCounts } from "@/hooks/useChildCounts";
 import { useResources } from "@/hooks/useResources";
-import { RESOURCE_TYPE_LABELS } from "@/lib/resourceTypes";
-
-function getResourceIcon(type: string) {
-  switch (type) {
-    case "runbook":
-      return <BookOpen className="h-6 w-6 text-amber-500" />;
-    case "sop":
-      return <FileText className="h-6 w-6 text-emerald-500" />;
-    case "architecture":
-      return <Layers className="h-6 w-6 text-blue-500" />;
-    case "troubleshooting":
-      return <AlertTriangle className="h-6 w-6 text-orange-500" />;
-    case "faq":
-      return <HelpCircle className="h-6 w-6 text-purple-500" />;
-    case "link":
-      return <ExternalLink className="h-6 w-6 text-cyan-500" />;
-    case "pdf":
-      return <FileCode className="h-6 w-6 text-rose-500" />;
-    default:
-      return <FileText className="h-6 w-6 text-muted-foreground" />;
-  }
-}
+import { getResourceTypeLabel } from "@/lib/resourceTypes";
+import { ResourceTypeIcon } from "@/features/resources/components/ResourceTypeIcon";
 import { useHasRole } from "@/hooks/useHasRole";
 
 export default function ProjectDetailPage() {
@@ -63,6 +38,13 @@ export default function ProjectDetailPage() {
   const navigate = useNavigate();
   const canManage = useHasRole(["admin"]);
   const { data: project, isLoading, isError, error, refetch } = useProject(id);
+  const {
+    data: techStackData,
+    isLoading: techStackLoading,
+    isError: techStackIsError,
+    error: techStackError,
+    refetch: refetchTechStack,
+  } = useProjectTechStack(id);
   const {
     data: environments = [],
     isLoading: envsLoading,
@@ -148,6 +130,15 @@ export default function ProjectDetailPage() {
               <TabsTrigger value="team" className="gap-2">
                 <Users className="h-4 w-4" />
                 Team & Details
+              </TabsTrigger>
+              <TabsTrigger value="tech-stack" className="gap-2">
+                <Layers className="h-4 w-4" />
+                Tech Stack
+                {(techStackData?.items?.length ?? 0) > 0 && (
+                  <Badge variant="secondary" className="ml-1 text-xs px-1.5 py-0">
+                    {techStackData?.items?.length}
+                  </Badge>
+                )}
               </TabsTrigger>
             </TabsList>
 
@@ -296,9 +287,12 @@ export default function ProjectDetailPage() {
                           <div>
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-muted/60 ring-1 ring-border group-hover:scale-105 transition-all">
-                                  {getResourceIcon(res.type)}
-                                </div>
+                                <ResourceTypeIcon
+                                  type={res.type}
+                                  size="xl"
+                                  muted={Boolean(res.deleted_at)}
+                                  className="group-hover:scale-105 transition-transform"
+                                />
                                 <div className="min-w-0">
                                   <span className="font-semibold text-sm leading-tight text-foreground group-hover:text-primary transition-colors truncate block">
                                     {res.title}
@@ -306,9 +300,9 @@ export default function ProjectDetailPage() {
                                   <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
                                     <Badge
                                       variant="outline"
-                                      className="text-[10px] px-1.5 py-0 font-normal capitalize"
+                                      className="text-[10px] px-1.5 py-0 font-normal"
                                     >
-                                      {RESOURCE_TYPE_LABELS[res.type] ?? res.type}
+                                      {getResourceTypeLabel(res.type)}
                                     </Badge>
                                     {res.category && (
                                       <span className="text-[11px] text-muted-foreground truncate">
@@ -356,6 +350,18 @@ export default function ProjectDetailPage() {
                   <ProjectRoster projectId={project.id} clientId={project.client_id} />
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="tech-stack" className="space-y-4">
+              <ProjectTechStackTab
+                projectId={project.id}
+                projectName={project.name}
+                data={techStackData}
+                isLoading={techStackLoading}
+                isError={techStackIsError}
+                error={techStackError}
+                onRetry={() => refetchTechStack()}
+              />
             </TabsContent>
           </Tabs>
 

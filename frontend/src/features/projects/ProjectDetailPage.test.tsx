@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ProjectDetailPage from "./ProjectDetailPage";
 
 const getMock = vi.fn();
+const putMock = vi.fn();
 const useAuthMock = vi.fn();
 const navigateMock = vi.fn();
 
@@ -20,6 +21,7 @@ vi.mock("@/api/client", async () => {
     apiClient: {
       GET: (...args: unknown[]) => getMock(...args),
       POST: vi.fn(),
+      PUT: (...args: unknown[]) => putMock(...args),
       DELETE: vi.fn(),
     },
   };
@@ -60,10 +62,16 @@ function mockGetByPath(handlers: {
   environments?: unknown;
   servers?: unknown;
   resources?: unknown;
+  techStack?: unknown;
 }) {
   getMock.mockImplementation((path: string) => {
     if (path === "/api/projects/{id}") return Promise.resolve(handlers.project ?? ok(PROJECT_DETAIL));
     if (path === "/api/projects/{id}/people") return Promise.resolve(handlers.roster ?? ok([]));
+    if (path === "/api/projects/{id}/tech-stack") {
+      return Promise.resolve(
+        handlers.techStack ?? ok({ project_id: "p1", manual_tech_stack: [], items: [] })
+      );
+    }
     if (path === "/api/clients/{id}/people") return Promise.resolve(handlers.clientPeople ?? ok([]));
     if (path === "/api/environments") return Promise.resolve(handlers.environments ?? ok([]));
     if (path === "/api/servers") return Promise.resolve(handlers.servers ?? ok([]));
@@ -88,6 +96,7 @@ function renderPage() {
 describe("ProjectDetailPage", () => {
   beforeEach(() => {
     getMock.mockReset();
+    putMock.mockReset();
     useAuthMock.mockReset();
     navigateMock.mockReset();
     useAuthMock.mockReturnValue({ roles: ["member"], isLoading: false });
@@ -350,6 +359,108 @@ describe("ProjectDetailPage", () => {
       expect(
         await screen.findByText(/This project doesn't have any attached resources yet/i)
       ).toBeInTheDocument();
+    });
+  });
+
+  describe("Tech Stack tab", () => {
+    const SAMPLE_TECH_STACK = {
+      project_id: "p1",
+      manual_tech_stack: ["Cloudflare"],
+      items: [
+        {
+          key: "nginx",
+          name: "Nginx",
+          sources: ["server"],
+          server_count: 1,
+          environments: [{ id: "env-1", name: "PROD" }],
+          servers: [
+            {
+              id: "srv-1",
+              display_name: "Web 01",
+              hostname: "web-01.local",
+              environment_id: "env-1",
+              environment_name: "PROD",
+              service_type: "proxy",
+            },
+          ],
+        },
+        {
+          key: "cloudflare",
+          name: "Cloudflare",
+          sources: ["project"],
+          server_count: 0,
+          environments: [],
+          servers: [],
+        },
+      ],
+    };
+
+    it("renders Tech Stack tab with count badge, aggregated server items, and drill-down", async () => {
+      mockGetByPath({ techStack: ok(SAMPLE_TECH_STACK) });
+      renderPage();
+
+      const tab = await screen.findByRole("tab", { name: /tech stack/i });
+      expect(tab).toHaveTextContent("2");
+
+      fireEvent.mouseDown(tab);
+      fireEvent.click(tab);
+
+      expect(await screen.findByTestId("project-tech-stack-grid")).toBeInTheDocument();
+      expect(screen.getByText("Nginx")).toBeInTheDocument();
+      expect(screen.getByText("Cloudflare")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByText("Nginx"));
+      const serverBtn = await screen.findByRole("button", { name: /web 01/i });
+      fireEvent.click(serverBtn);
+      expect(navigateMock).toHaveBeenCalledWith("/servers/srv-1");
+    });
+
+    it("allows member/admin to add and remove manual project-level tech stack", async () => {
+      mockGetByPath({ techStack: ok(SAMPLE_TECH_STACK) });
+      putMock.mockResolvedValue(
+        ok({
+          ...SAMPLE_TECH_STACK,
+          manual_tech_stack: ["Cloudflare", "S3"],
+        })
+      );
+
+      renderPage();
+      const tab = await screen.findByRole("tab", { name: /tech stack/i });
+      fireEvent.mouseDown(tab);
+      fireEvent.click(tab);
+
+      const input = await screen.findByLabelText("Add project tech stack");
+      fireEvent.change(input, { target: { value: "S3" } });
+      fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+
+      await waitFor(() => {
+        expect(putMock).toHaveBeenCalledWith("/api/projects/{id}/tech-stack", {
+          params: { path: { id: "p1" } },
+          body: { tech_stack: ["Cloudflare", "S3"] },
+        });
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: /remove cloudflare/i }));
+      await waitFor(() => {
+        expect(putMock).toHaveBeenCalledWith("/api/projects/{id}/tech-stack", {
+          params: { path: { id: "p1" } },
+          body: { tech_stack: [] },
+        });
+      });
+    });
+
+    it("hides add and remove controls from viewer role", async () => {
+      useAuthMock.mockReturnValue({ roles: ["viewer"], isLoading: false });
+      mockGetByPath({ techStack: ok(SAMPLE_TECH_STACK) });
+
+      renderPage();
+      const tab = await screen.findByRole("tab", { name: /tech stack/i });
+      fireEvent.mouseDown(tab);
+      fireEvent.click(tab);
+
+      expect(await screen.findByText("Nginx")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Add project tech stack")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /remove cloudflare/i })).not.toBeInTheDocument();
     });
   });
 });

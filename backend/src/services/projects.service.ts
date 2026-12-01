@@ -3,10 +3,70 @@ import { withTransaction } from "../db/withTransaction";
 import { ApiError } from "../middleware/errorHandler";
 import { logActivity } from "../middleware/activityLogger";
 import { Project } from "../types";
-import { CreateProjectInput, UpdateProjectInput } from "../validators/projects.validator";
+import {
+  CreateProjectInput,
+  UpdateProjectInput,
+  UpdateProjectTechStackInput,
+} from "../validators/projects.validator";
 
 const SORTABLE_COLUMNS = new Set(["name", "created_at", "updated_at"]);
 const UNIQUE_VIOLATION = "23505";
+
+export interface ProjectTechStackEnv {
+  id: string;
+  name: string;
+}
+
+export interface ProjectTechStackServer {
+  id: string;
+  display_name: string;
+  hostname: string;
+  environment_id: string;
+  environment_name: string;
+  service_type: string | null;
+}
+
+export interface ProjectTechStackItem {
+  key: string;
+  name: string;
+  sources: Array<"project" | "server">;
+  server_count: number;
+  environments: ProjectTechStackEnv[];
+  servers: ProjectTechStackServer[];
+}
+
+export interface ProjectTechStackResponse {
+  project_id: string;
+  manual_tech_stack: string[];
+  items: ProjectTechStackItem[];
+}
+
+function scoreTechLabel(label: string): number {
+  const hasUpper = /[A-Z]/.test(label);
+  const hasLower = /[a-z]/.test(label);
+  if (hasUpper && hasLower) return 3; // e.g. PostgreSQL, Nginx, Node.js
+  if (hasUpper) return 2;              // e.g. PHP, AWS, S3
+  return 1;                            // all lowercase, e.g. nginx
+}
+
+function pickPreferredTechLabel(current: string | undefined, candidate: string): string {
+  if (!current) return candidate;
+  return scoreTechLabel(candidate) > scoreTechLabel(current) ? candidate : current;
+}
+
+/** Trims and deduplicates a tech stack array case-insensitively while preserving preferred casing. */
+export function normalizeTechStackList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const byKey = new Map<string, string>();
+  for (const entry of raw) {
+    if (typeof entry !== "string") continue;
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    byKey.set(key, pickPreferredTechLabel(byKey.get(key), trimmed));
+  }
+  return Array.from(byKey.values());
+}
 
 export interface ProjectWithClient extends Project {
   client: { id: string; name: string };
@@ -150,11 +210,18 @@ export async function createProject(
     }
 
     try {
+      const normalizedTechStack = normalizeTechStackList(input.tech_stack ?? []);
       const result = await tx.query<Project>(
-        `INSERT INTO projects (client_id, name, description, owner_status)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO projects (client_id, name, description, owner_status, tech_stack)
+         VALUES ($1, $2, $3, $4, $5::jsonb)
          RETURNING *`,
-        [clientId, input.name, input.description ?? null, input.owner_status]
+        [
+          clientId,
+          input.name,
+          input.description ?? null,
+          input.owner_status,
+          JSON.stringify(normalizedTechStack),
+        ]
       );
       const created = result.rows[0];
       await logActivity("project", created.id, "create", actingPeopleId, null, created, tx);
@@ -192,17 +259,29 @@ export async function updateProject(
     if (!existing) throw new ApiError(404, "Project not found");
 
     try {
+      const normalizedTechStack =
+        input.tech_stack !== undefined
+          ? JSON.stringify(normalizeTechStackList(input.tech_stack))
+          : null;
       const result = await tx.query<Project>(
         `UPDATE projects
          SET name = COALESCE($3, name),
              description = COALESCE($4, description),
              owner_status = COALESCE($5, owner_status),
+             tech_stack = COALESCE($6::jsonb, tech_stack),
              updated_at = now()
          WHERE id = $1
            AND date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $2::timestamptz)
            AND deleted_at IS NULL
          RETURNING *`,
-        [id, input.updated_at, input.name ?? null, input.description ?? null, input.owner_status ?? null]
+        [
+          id,
+          input.updated_at,
+          input.name ?? null,
+          input.description ?? null,
+          input.owner_status ?? null,
+          normalizedTechStack,
+        ]
       );
       const updated = result.rows[0];
       if (!updated) {
@@ -288,4 +367,151 @@ export async function restoreProject(
       throw err;
     }
   });
+}
+
+interface ServerTechRow {
+  server_id: string;
+  server_display_name: string;
+  server_hostname: string;
+  server_service_type: string | null;
+  server_tech_stack: unknown;
+  environment_id: string;
+  environment_name: string;
+}
+
+/**
+ * Aggregates tech_stack across all active (non-deleted) servers in active
+ * environments of a project, merged case-insensitively with project-level manual entries.
+ */
+export async function getProjectTechStack(id: string): Promise<ProjectTechStackResponse> {
+  const projectResult = await pool.query<{ id: string; tech_stack: unknown }>(
+    `SELECT id, tech_stack FROM projects WHERE id = $1 AND deleted_at IS NULL`,
+    [id]
+  );
+  const project = projectResult.rows[0];
+  if (!project) throw new ApiError(404, "Project not found");
+
+  const manualTechStack = normalizeTechStackList(project.tech_stack);
+
+  const serverRows = await pool.query<ServerTechRow>(
+    `SELECT
+       s.id AS server_id,
+       s.display_name AS server_display_name,
+       s.hostname AS server_hostname,
+       s.service_type AS server_service_type,
+       s.tech_stack AS server_tech_stack,
+       e.id AS environment_id,
+       e.name AS environment_name
+     FROM servers s
+     JOIN environments e ON e.id = s.environment_id
+     WHERE e.project_id = $1
+       AND e.deleted_at IS NULL
+       AND s.deleted_at IS NULL
+     ORDER BY e.name ASC, s.display_name ASC`,
+    [id]
+  );
+
+  interface Bucket {
+    key: string;
+    name: string;
+    sources: Set<"project" | "server">;
+    servers: Map<string, ProjectTechStackServer>;
+    environments: Map<string, ProjectTechStackEnv>;
+  }
+
+  const buckets = new Map<string, Bucket>();
+
+  function getOrCreateBucket(rawLabel: string): Bucket {
+    const trimmed = rawLabel.trim();
+    const key = trimmed.toLowerCase();
+    const existing = buckets.get(key);
+    if (existing) {
+      existing.name = pickPreferredTechLabel(existing.name, trimmed);
+      return existing;
+    }
+    const created: Bucket = {
+      key,
+      name: trimmed,
+      sources: new Set(),
+      servers: new Map(),
+      environments: new Map(),
+    };
+    buckets.set(key, created);
+    return created;
+  }
+
+  for (const label of manualTechStack) {
+    const bucket = getOrCreateBucket(label);
+    bucket.sources.add("project");
+  }
+
+  for (const row of serverRows.rows) {
+    const stackList = normalizeTechStackList(row.server_tech_stack);
+    for (const label of stackList) {
+      const bucket = getOrCreateBucket(label);
+      bucket.sources.add("server");
+      bucket.environments.set(row.environment_id, {
+        id: row.environment_id,
+        name: row.environment_name,
+      });
+      bucket.servers.set(row.server_id, {
+        id: row.server_id,
+        display_name: row.server_display_name,
+        hostname: row.server_hostname,
+        environment_id: row.environment_id,
+        environment_name: row.environment_name,
+        service_type: row.server_service_type,
+      });
+    }
+  }
+
+  const items: ProjectTechStackItem[] = Array.from(buckets.values())
+    .map((b) => ({
+      key: b.key,
+      name: b.name,
+      sources: Array.from(b.sources),
+      server_count: b.servers.size,
+      environments: Array.from(b.environments.values()),
+      servers: Array.from(b.servers.values()),
+    }))
+    .sort((a, b) => {
+      if (b.server_count !== a.server_count) return b.server_count - a.server_count;
+      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+    });
+
+  return {
+    project_id: id,
+    manual_tech_stack: manualTechStack,
+    items,
+  };
+}
+
+export async function updateProjectTechStack(
+  id: string,
+  input: UpdateProjectTechStackInput,
+  actingPeopleId: string
+): Promise<ProjectTechStackResponse> {
+  const normalized = normalizeTechStackList(input.tech_stack);
+
+  await withTransaction(async (tx) => {
+    const existingResult = await tx.query<Project>(
+      `SELECT * FROM projects WHERE id = $1 AND deleted_at IS NULL`,
+      [id]
+    );
+    const existing = existingResult.rows[0];
+    if (!existing) throw new ApiError(404, "Project not found");
+
+    const result = await tx.query<Project>(
+      `UPDATE projects
+       SET tech_stack = $2::jsonb,
+           updated_at = now()
+       WHERE id = $1 AND deleted_at IS NULL
+       RETURNING *`,
+      [id, JSON.stringify(normalized)]
+    );
+    const updated = result.rows[0];
+    await logActivity("project", updated.id, "update", actingPeopleId, existing, updated, tx);
+  });
+
+  return getProjectTechStack(id);
 }

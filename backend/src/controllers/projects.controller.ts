@@ -4,15 +4,18 @@ import { paramId, requireChangedBy } from "../utils/requestContext";
 import {
   createProjectSchema,
   updateProjectSchema,
+  updateProjectTechStackSchema,
 } from "../validators/projects.validator";
 import {
   createProject,
   getProjectById,
+  getProjectTechStack,
   listProjects,
   ListProjectsParams,
   restoreProject,
   softDeleteProject,
   updateProject,
+  updateProjectTechStack,
 } from "../services/projects.service";
 
 const SORTABLE_COLUMNS = new Set(["name", "created_at", "updated_at"]);
@@ -93,4 +96,19 @@ export async function restore(req: Request, res: Response) {
   const changedBy = requireChangedBy(req);
   const restored = await restoreProject(paramId(req, "id"), changedBy);
   res.json(restored);
+}
+
+export async function getTechStack(req: Request, res: Response) {
+  const result = await getProjectTechStack(paramId(req, "id"));
+  res.json(result);
+}
+
+export async function updateTechStack(req: Request, res: Response) {
+  const parseResult = updateProjectTechStackSchema.safeParse(req.body);
+  if (!parseResult.success) {
+    throw new ApiError(400, "Validation failed", "VALIDATION_ERROR", parseResult.error.flatten());
+  }
+  const changedBy = requireChangedBy(req);
+  const updated = await updateProjectTechStack(paramId(req, "id"), parseResult.data, changedBy);
+  res.json(updated);
 }

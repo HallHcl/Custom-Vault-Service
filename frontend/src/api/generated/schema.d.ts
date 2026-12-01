@@ -232,6 +232,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/tech-stack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get aggregated project-level tech stack (active server rollups + manual project entries) */
+        get: operations["getProjectTechStack"];
+        /** Update manual project-level tech stack entries (admin or member) */
+        put: operations["updateProjectTechStack"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/people": {
         parameters: {
             query?: never;
@@ -914,6 +932,7 @@ export interface components {
             name: string;
             description: string | null;
             owner_status: string;
+            tech_stack: string[];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -927,6 +946,35 @@ export interface components {
                 id: string;
                 name: string;
             };
+        };
+        ProjectTechStackResponse: {
+            /** Format: uuid */
+            project_id: string;
+            manual_tech_stack: string[];
+            items: components["schemas"]["ProjectTechStackItem"][];
+        };
+        ProjectTechStackItem: {
+            key: string;
+            name: string;
+            sources: ("project" | "server")[];
+            server_count: number;
+            environments: components["schemas"]["ProjectTechStackEnv"][];
+            servers: components["schemas"]["ProjectTechStackServer"][];
+        };
+        ProjectTechStackEnv: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        ProjectTechStackServer: {
+            /** Format: uuid */
+            id: string;
+            display_name: string;
+            hostname: string;
+            /** Format: uuid */
+            environment_id: string;
+            environment_name: string;
+            service_type: string | null;
         };
         ProjectPersonEntry: {
             /** Format: uuid */
@@ -2055,6 +2103,8 @@ export interface operations {
                     description?: string;
                     /** @default active */
                     owner_status?: string;
+                    /** @default [] */
+                    tech_stack?: string[];
                 };
             };
         };
@@ -2210,6 +2260,7 @@ export interface operations {
                     name?: string;
                     description?: string;
                     owner_status?: string;
+                    tech_stack?: string[];
                     updated_at: string;
                 };
             };
@@ -2320,6 +2371,110 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getProjectTechStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Project tech stack */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectTechStackResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateProjectTechStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    tech_stack: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Project tech stack updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectTechStackResponse"];
+                };
+            };
+            /** @description Validation error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not authenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Insufficient permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
