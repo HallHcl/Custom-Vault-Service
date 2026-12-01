@@ -8,7 +8,6 @@ export type ServerColumnType =
   | "display_name"
   | "ip_address"
   | "username"
-  | "password"
   | "service_type"
   | "access_method"
   | "notes"
@@ -26,7 +25,6 @@ export interface ParsedServerRow {
   display_name?: string;
   ip_address?: string;
   username?: string;
-  password?: string;
   service_type?: string;
   access_method?: "ssh" | "rdp" | "telnet" | "web" | "other";
   notes?: string;
@@ -314,11 +312,9 @@ export function detectColumnMappings(
           detectedType = "username";
         }
       }
-      // 5. Password / Pwd
+      // 5. Password / Pwd (always ignored — passwords are not stored)
       else if (/^(password|pass|pwd|p\/w|รหัสผ่าน)$/i.test(hLower)) {
-        if (!assignedTypes.has("password")) {
-          detectedType = "password";
-        }
+        detectedType = "ignore";
       }
       // 6. Service Type / Service / Port
       else if (/^(service[-_\s]?type|service|type|ประเภท|service\s*\/\s*port)$/i.test(hLower)) {
@@ -360,7 +356,7 @@ export function detectColumnMappings(
       }
     }
 
-    if (detectedType !== "notes") {
+    if (detectedType !== "notes" && detectedType !== "ignore") {
       assignedTypes.add(detectedType);
     }
 
@@ -377,7 +373,7 @@ export function detectColumnMappings(
       (m) =>
         m.type !== "ip_address" &&
         m.type !== "username" &&
-        m.type !== "password" &&
+        m.type !== "ignore" &&
         m.type !== "access_method"
     );
     if (candidate) {
@@ -421,7 +417,6 @@ export function buildParsedServers(
     let display_name: string | undefined;
     let ip_address: string | undefined;
     let username: string | undefined;
-    let password: string | undefined;
     let service_type: string | undefined = defaultServiceType?.trim() || undefined;
     let access_method: "ssh" | "rdp" | "telnet" | "web" | "other" | undefined = defaultAccessMethod;
     const noteEntries: string[] = [];
@@ -458,9 +453,6 @@ export function buildParsedServers(
           break;
         case "username":
           username = val;
-          break;
-        case "password":
-          password = val;
           break;
         case "service_type": {
           service_type = val;
@@ -519,7 +511,6 @@ export function buildParsedServers(
       display_name: display_name || hostname,
       ip_address,
       username,
-      password,
       service_type,
       access_method,
       notes: noteEntries.length > 0 ? noteEntries.join("\n") : undefined,

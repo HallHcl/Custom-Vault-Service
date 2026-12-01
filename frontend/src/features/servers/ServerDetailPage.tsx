@@ -1,6 +1,4 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
 import { RequireRole } from "@/components/auth/RequireRole";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +11,6 @@ import { useServer, type ServerDetail } from "@/hooks/useServers";
 import { cn } from "@/lib/utils";
 import { panelSurface } from "@/lib/panelSurface";
 import { api } from "@/lib/api";
-import { toast } from "@/hooks/use-toast";
 
 const SERVICE_TYPE_LABELS: Record<string, string> = {
   application: "Application",
@@ -38,7 +35,6 @@ export default function ServerDetailPage() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const { data: server, isLoading, isError, error, refetch } = useServer(id);
-  const [showPlainPassword, setShowPlainPassword] = useState(false);
 
   async function recordAccess(actionType: string) {
     if (!server?.id) return;
@@ -155,59 +151,6 @@ export default function ServerDetailPage() {
                         )}
                       </dd>
                     </div>
-                    <div className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">Password</dt>
-                      <dd className="flex items-center gap-1.5 break-words">
-                        {server.password ? (
-                          <>
-                            <span
-                              className="font-mono text-xs bg-muted/70 px-1.5 py-0.5 rounded border border-border/40 text-muted-foreground select-all"
-                              title={showPlainPassword ? "Plaintext password" : "Encrypted secret token"}
-                            >
-                              {showPlainPassword
-                                ? server.password
-                                : (server.encrypted_password || "••••••••")}
-                            </span>
-                            <CopyButton
-                              value={server.password}
-                              label="password"
-                              onCopy={() => {
-                                recordAccess("copy_password");
-                                toast({
-                                  title: "Password copied",
-                                  description: "Credential copy recorded in audit log.",
-                                });
-                              }}
-                            />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground"
-                              onClick={() => {
-                                setShowPlainPassword((prev) => {
-                                  const next = !prev;
-                                  if (next) {
-                                    recordAccess("reveal_password");
-                                    toast({
-                                      title: "Password revealed",
-                                      description: "Credential reveal recorded in audit log.",
-                                    });
-                                  }
-                                  return next;
-                                });
-                              }}
-                              title={showPlainPassword ? "Hide password" : "Show password"}
-                              aria-label={showPlainPassword ? "Hide password" : "Show password"}
-                            >
-                              {showPlainPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                            </Button>
-                          </>
-                        ) : (
-                          "—"
-                        )}
-                      </dd>
-                    </div>
                     <div className="sm:col-span-2 border-t border-border/50 pt-3 mt-1 grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <dt className="text-xs text-muted-foreground">CPU</dt>
@@ -227,20 +170,6 @@ export default function ServerDetailPage() {
                       </div>
                     </div>
                   </dl>
-
-                  {/* Audit disclaimer notice with link to audit trail */}
-                  <div className="mt-3 pt-2.5 border-t border-border/50 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 text-brand" />
-                      <span>All credential reveals and copies are recorded in the audit log.</span>
-                    </span>
-                    <Link
-                      to={`/activity?entity_type=server&entity_id=${server.id}`}
-                      className="text-brand hover:underline inline-flex items-center gap-0.5 shrink-0"
-                    >
-                      View audit trail &rarr;
-                    </Link>
-                  </div>
                 </div>
 
                 {server.monitoring_url && (

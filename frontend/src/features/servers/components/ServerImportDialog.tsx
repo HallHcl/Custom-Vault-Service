@@ -48,7 +48,6 @@ const COLUMN_OPTIONS: { value: ServerColumnType; label: string }[] = [
   { value: "display_name", label: "Display Name / Description" },
   { value: "ip_address", label: "IP Address" },
   { value: "username", label: "Username" },
-  { value: "password", label: "Password" },
   { value: "service_type", label: "Service Type" },
   { value: "access_method", label: "Connection (SSH/RDP...)" },
   { value: "notes", label: "Include in Notes" },
@@ -232,7 +231,6 @@ export function ServerImportDialog({
           hostname: row.hostname,
           ip_address: row.ip_address,
           username: row.username,
-          password: row.password,
           service_type: effServiceType,
           access_method: effAccessMethod,
           notes: row.notes,
@@ -277,7 +275,7 @@ export function ServerImportDialog({
           </DialogTitle>
           <DialogDescription>
             Copy server rows from Excel or Google Sheets and paste below. The system will
-            automatically map Hostname, IP, Username, Password, and package any extra columns into Notes.
+            automatically map Hostname, IP, Username, and package any extra columns into Notes (any Password column is ignored).
           </DialogDescription>
         </DialogHeader>
 
@@ -385,7 +383,7 @@ export function ServerImportDialog({
             <Textarea
               id="paste-input"
               rows={4}
-              placeholder={`Paste your Excel rows here (Ctrl + V)... Example:\nHostname\tIP Address\tUsername\tPassword\tSpec\nsrv-db-01\t10.99.3.244\troot\tsecret123\tcpu 4 ram 8 sda: 500G\nsrv-web-01\t10.99.3.245\tadmin\tsecret123\tcpu 2 ram 4`}
+              placeholder={`Paste your Excel rows here (Ctrl + V)... Example:\nHostname\tIP Address\tUsername\tSpec\nsrv-db-01\t10.99.3.244\troot\tcpu 4 ram 8 sda: 500G\nsrv-web-01\t10.99.3.245\tadmin\tcpu 2 ram 4`}
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               disabled={isImporting}
@@ -470,7 +468,6 @@ export function ServerImportDialog({
                       <TableHead className="min-w-[120px]">Hostname</TableHead>
                       <TableHead className="min-w-[105px]">IP Address</TableHead>
                       <TableHead className="min-w-[90px]">Username</TableHead>
-                      <TableHead className="min-w-[75px]">Password</TableHead>
                       <TableHead className="min-w-[145px]">Service Type</TableHead>
                       <TableHead className="min-w-[110px]">Connection</TableHead>
                       <TableHead className="min-w-[150px]">Notes (Aggregated)</TableHead>
@@ -496,9 +493,6 @@ export function ServerImportDialog({
                           </TableCell>
                           <TableCell className="text-xs font-mono">{row.ip_address || "—"}</TableCell>
                           <TableCell className="text-xs font-mono">{row.username || "—"}</TableCell>
-                          <TableCell className="text-xs font-mono">
-                            {row.password ? "••••••" : "—"}
-                          </TableCell>
                           <TableCell className="p-1 min-w-[150px]">
                             <ServiceTypeCombobox
                               value={effService || undefined}

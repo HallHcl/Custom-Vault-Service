@@ -126,7 +126,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (createdServerIds.length > 0) {
-    await pool.query(`DELETE FROM credential_references WHERE server_id = ANY($1::uuid[])`, [createdServerIds]);
     await pool.query(`DELETE FROM servers WHERE id = ANY($1::uuid[])`, [createdServerIds]);
   }
   if (createdEnvironmentIds.length > 0) {
@@ -308,17 +307,10 @@ describe("PATCH /api/servers/:id (optimistic concurrency)", () => {
   });
 });
 
-describe("DELETE cascades to credential_references; restore does not bring them back", () => {
-  it("soft-deletes the server and hard-deletes its credential_references", async () => {
+describe("DELETE soft-deletes server and restore brings it back", () => {
+  it("soft-deletes and restores the server", async () => {
     const createRes = await createServerAs(adminToken, validServerBody({ display_name: `${PREFIX}CascadeDelete` }));
     const server = createRes.body;
-
-    const crRes = await request(app)
-      .post(`/api/servers/${server.id}/credential-references`)
-      .set("Authorization", `Bearer ${adminToken}`)
-      .send({ label: "db-password", reference_location: "vault://secret/db" });
-    expect(crRes.status).toBe(201);
-    const credentialReferenceId = crRes.body.id;
 
     const deleteRes = await request(app)
       .delete(`/api/servers/${server.id}`)
@@ -329,20 +321,11 @@ describe("DELETE cascades to credential_references; restore does not bring them 
     const serverRow = await pool.query(`SELECT deleted_at FROM servers WHERE id = $1`, [server.id]);
     expect(serverRow.rows[0].deleted_at).not.toBeNull();
 
-    const crRow = await pool.query(`SELECT id FROM credential_references WHERE id = $1`, [credentialReferenceId]);
-    expect(crRow.rows).toHaveLength(0);
-
     const restoreRes = await request(app)
       .post(`/api/servers/${server.id}/restore`)
       .set("Authorization", `Bearer ${adminToken}`);
     expect(restoreRes.status).toBe(200);
     expect(restoreRes.body.deleted_at).toBeNull();
-
-    const crRowAfterRestore = await pool.query(
-      `SELECT id FROM credential_references WHERE server_id = $1`,
-      [server.id]
-    );
-    expect(crRowAfterRestore.rows).toHaveLength(0);
   });
 });
 
@@ -411,18 +394,18 @@ describe("display_name backfill (migration 004)", () => {
   });
 });
 
-describe("server credential access audit logging", () => {
+describe("server access audit logging", () => {
   it("records access action in activity_logs when POST /api/servers/:id/access-log is called", async () => {
     const createRes = await createServerAs(
       adminToken,
-      validServerBody({ display_name: `${PREFIX}AccessAuditServer`, password: "auditSecretPassword" })
+      validServerBody({ display_name: `${PREFIX}AccessAuditServer` })
     );
     const server = createRes.body;
 
     const accessRes = await request(app)
       .post(`/api/servers/${server.id}/access-log`)
       .set("Authorization", `Bearer ${memberToken}`)
-      .send({ action_type: "copy_password" });
+      .send({ action_type: "copy_host" });
 
     expect(accessRes.status).toBe(200);
     expect(accessRes.body).toEqual({ success: true });
@@ -437,7 +420,7 @@ describe("server credential access audit logging", () => {
 
     expect(logs.rows).toHaveLength(1);
     expect(logs.rows[0].action).toBe("access");
-    expect(logs.rows[0].new_value.action_type).toBe("copy_password");
+    expect(logs.rows[0].new_value.action_type).toBe("copy_host");
     expect(logs.rows[0].new_value.server_name).toBe(`${PREFIX}AccessAuditServer`);
   });
 
@@ -445,7 +428,7 @@ describe("server credential access audit logging", () => {
     const res = await request(app)
       .post(`/api/servers/00000000-0000-0000-0000-000000000000/access-log`)
       .set("Authorization", `Bearer ${memberToken}`)
-      .send({ action_type: "copy_password" });
+      .send({ action_type: "copy_host" });
 
     expect(res.status).toBe(404);
   });
@@ -453,7 +436,7 @@ describe("server credential access audit logging", () => {
   it("rejects unauthenticated access log requests with 401", async () => {
     const res = await request(app)
       .post(`/api/servers/00000000-0000-0000-0000-000000000000/access-log`)
-      .send({ action_type: "copy_password" });
+      .send({ action_type: "copy_host" });
 
     expect(res.status).toBe(401);
   });

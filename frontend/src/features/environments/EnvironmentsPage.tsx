@@ -348,7 +348,7 @@ export default function EnvironmentsPage() {
         title="Delete this environment?"
         description={
           deletingEnvironment
-            ? `"${deletingEnvironment.name}" will be hidden from the active environment list. This also soft-deletes all of its servers, and permanently removes (hard-deletes) their stored credential references — that part cannot be undone. You can restore the environment itself at any time, but its servers and credentials will not come back.`
+            ? `"${deletingEnvironment.name}" will be hidden from the active environment list. This also soft-deletes all of its servers. You can restore the environment itself at any time, but its servers will not come back.`
             : ""
         }
         confirmLabel="Delete"

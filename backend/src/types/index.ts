@@ -154,22 +154,10 @@ export interface Server {
   access_port: number | null;
   access_path: string | null;
   username: string | null;
-  password: string | null;
-  encrypted_password?: string | null;
   cpu?: string | null;
   memory?: string | null;
   disk?: string | null;
   os?: string | null;
-}
-
-export interface CredentialReference {
-  id: string;
-  server_id: string;
-  label: string;
-  reference_location: string;
-  notes: string | null;
-  created_at: string;
-  applies_to_access_method: AccessMethod | null;
 }
 
 export interface Resource {

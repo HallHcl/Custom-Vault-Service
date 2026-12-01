@@ -4,7 +4,6 @@ import { ApiError } from "../middleware/errorHandler";
 import { logActivity } from "../middleware/activityLogger";
 import { Server } from "../types";
 import { CreateServerInput, UpdateServerInput } from "../validators/servers.validator";
-import { encryptCredential, decryptCredential, getDisplayHash } from "../utils/crypto";
 
 const SORTABLE_COLUMNS = new Set(["display_name", "created_at", "updated_at"]);
 const UNIQUE_VIOLATION = "23505";
@@ -33,24 +32,6 @@ export interface ListServersResult {
     per_page: number;
     total: number;
     total_pages: number;
-  };
-}
-
-export function formatServer(server: Server): Server {
-  if (!server) return server;
-  const rawPassword = server.password;
-  if (rawPassword) {
-    const decrypted = decryptCredential(rawPassword);
-    const displayHash = getDisplayHash(rawPassword, decrypted);
-    return {
-      ...server,
-      password: decrypted,
-      encrypted_password: displayHash,
-    };
-  }
-  return {
-    ...server,
-    encrypted_password: null,
   };
 }
 
@@ -113,7 +94,7 @@ export async function listServers(
   );
 
   return {
-    data: dataResult.rows.map(formatServer),
+    data: dataResult.rows,
     pagination: {
       page: params.page,
       per_page: params.perPage,
@@ -149,9 +130,8 @@ export async function getServerById(
   if (!row) throw new ApiError(404, "Server not found");
 
   const { env_ref_id, env_name, project_ref_id, project_name, ...server } = row;
-  const formattedServer = formatServer(server as Server);
   return {
-    ...formattedServer,
+    ...(server as Server),
     environment: {
       id: env_ref_id,
       name: env_name,
@@ -187,18 +167,14 @@ export async function createServer(
       input.access_host?.trim() ||
       (derivedUser ? `${derivedUser}@${derivedHost}` : derivedHost);
 
-    const encryptedPassword = input.password !== undefined && input.password !== null
-      ? encryptCredential(input.password)
-      : null;
-
     try {
       const result = await tx.query<Server>(
         `INSERT INTO servers (
            environment_id, display_name, hostname, ip_address, tech_stack,
            service_type, access_method, access_host, access_port, access_path,
-           monitoring_url, username, password, cpu, memory, disk, os, notes
+           monitoring_url, username, cpu, memory, disk, os, notes
          )
-         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
          RETURNING *`,
         [
           input.environment_id,
@@ -213,7 +189,6 @@ export async function createServer(
           input.access_path ?? null,
           input.monitoring_url ?? null,
           input.username ?? null,
-          encryptedPassword,
           input.cpu ?? null,
           input.memory ?? null,
           input.disk ?? null,
@@ -223,7 +198,7 @@ export async function createServer(
       );
       const created = result.rows[0];
       await logActivity("server", created.id, "create", actingPeopleId, null, created, tx);
-      return formatServer(created);
+      return created;
     } catch (err) {
       if ((err as { code?: string }).code === UNIQUE_VIOLATION) {
         throw new ApiError(409, "A conflicting server already exists", "CONFLICT");
@@ -263,10 +238,6 @@ export async function updateServer(
     const isAutoDerived = !existing.access_host || existing.access_host === existingExpectedAuto;
     const accessHost = input.access_host?.trim() || (isAutoDerived ? newAutoAccessHost : existing.access_host);
 
-    const encryptedPassword = input.password !== undefined
-      ? (input.password ? encryptCredential(input.password) : null)
-      : null;
-
     const cpuProvided = Object.prototype.hasOwnProperty.call(input, "cpu");
     const memoryProvided = Object.prototype.hasOwnProperty.call(input, "memory");
     const diskProvided = Object.prototype.hasOwnProperty.call(input, "disk");
@@ -286,12 +257,11 @@ export async function updateServer(
              access_path = COALESCE($11, access_path),
              monitoring_url = COALESCE($12, monitoring_url),
              username = COALESCE($14, username),
-             password = COALESCE($15, password),
              notes = COALESCE($13, notes),
-             cpu = CASE WHEN $16 THEN $17 ELSE cpu END,
-             memory = CASE WHEN $18 THEN $19 ELSE memory END,
-             disk = CASE WHEN $20 THEN $21 ELSE disk END,
-             os = CASE WHEN $22 THEN $23 ELSE os END,
+             cpu = CASE WHEN $15 THEN $16 ELSE cpu END,
+             memory = CASE WHEN $17 THEN $18 ELSE memory END,
+             disk = CASE WHEN $19 THEN $20 ELSE disk END,
+             os = CASE WHEN $21 THEN $22 ELSE os END,
              updated_at = now()
          WHERE id = $1
            AND date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $2::timestamptz)
@@ -312,7 +282,6 @@ export async function updateServer(
           input.monitoring_url ?? null,
           input.notes ?? null,
           input.username ?? null,
-          encryptedPassword,
           cpuProvided,
           input.cpu ?? null,
           memoryProvided,
@@ -332,7 +301,7 @@ export async function updateServer(
         );
       }
       await logActivity("server", updated.id, "update", actingPeopleId, existing, updated, tx);
-      return formatServer(updated);
+      return updated;
     } catch (err) {
       if (err instanceof ApiError) throw err;
       if ((err as { code?: string }).code === UNIQUE_VIOLATION) {
@@ -344,9 +313,7 @@ export async function updateServer(
 }
 
 /**
- * Soft-deletes the server and, in the same transaction, hard-deletes its
- * credential_references (they have no `deleted_at` by design). This data is
- * genuinely gone afterward — see restoreServer for the accepted trade-off.
+ * Soft-deletes the server within a transaction.
  */
 export async function softDeleteServer(
   id: string,
@@ -359,8 +326,6 @@ export async function softDeleteServer(
     );
     const existing = existingResult.rows[0];
     if (!existing) throw new ApiError(404, "Server not found");
-
-    await tx.query(`DELETE FROM credential_references WHERE server_id = $1`, [id]);
 
     const result = await tx.query<Server>(
       `UPDATE servers SET deleted_at = now()

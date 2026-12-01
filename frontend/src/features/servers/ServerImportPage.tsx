@@ -61,17 +61,16 @@ const COLUMN_OPTIONS: { value: ServerColumnType; label: string }[] = [
   { value: "display_name", label: "Display Name / Description" },
   { value: "ip_address", label: "IP Address" },
   { value: "username", label: "Username" },
-  { value: "password", label: "Password" },
   { value: "service_type", label: "Service Type" },
   { value: "access_method", label: "Connection (SSH/RDP...)" },
   { value: "notes", label: "Include in Notes" },
   { value: "ignore", label: "Ignore" },
 ];
 
-const SAMPLE_TSV = `Hostname\tIP Address\tConnection\tService\tUsername\tPassword\tNotes
-app-prod-01\t192.168.1.10\tSSH\tApplication\tubuntu\tsecret123\tMain backend node
-db-prod-01\t192.168.1.20\tSSH\tDatabase\tpostgres\tdbpass456\tPrimary PostgreSQL
-win-rdp-01\t192.168.1.30\tRDP\tWeb\tAdministrator\tWinP@ss!\tIIS Web server`;
+const SAMPLE_TSV = `Hostname\tIP Address\tConnection\tService\tUsername\tNotes
+app-prod-01\t192.168.1.10\tSSH\tApplication\tubuntu\tMain backend node
+db-prod-01\t192.168.1.20\tSSH\tDatabase\tpostgres\tPrimary PostgreSQL
+win-rdp-01\t192.168.1.30\tRDP\tWeb\tAdministrator\tIIS Web server`;
 
 interface RowOverride {
   service_type?: string;
@@ -271,7 +270,6 @@ export default function ServerImportPage() {
           hostname: row.hostname,
           ip_address: row.ip_address,
           username: row.username,
-          password: row.password,
           service_type: effServiceType,
           access_method: effAccessMethod,
           notes: row.notes,
@@ -455,7 +453,7 @@ export default function ServerImportPage() {
               id="paste-input"
               aria-label="Paste Excel rows here"
               rows={5}
-              placeholder={`Paste your Excel rows here (Ctrl + V)... Example:\nHostname\tIP Address\tConnection\tService\tUsername\tPassword\tNotes\nsrv-db-01\t10.99.3.244\tSSH\tDatabase\troot\tsecret123\tcpu 4 ram 8 sda: 500G\nsrv-web-01\t10.99.3.245\tSSH\tWeb\tadmin\tsecret123\tcpu 2 ram 4`}
+              placeholder={`Paste your Excel rows here (Ctrl + V)... Example:\nHostname\tIP Address\tConnection\tService\tUsername\tNotes\nsrv-db-01\t10.99.3.244\tSSH\tDatabase\troot\tcpu 4 ram 8 sda: 500G\nsrv-web-01\t10.99.3.245\tSSH\tWeb\tadmin\tcpu 2 ram 4`}
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
               disabled={isImporting}
@@ -646,14 +644,7 @@ export default function ServerImportPage() {
                             {row.ip_address || "—"}
                           </TableCell>
                           <TableCell className="text-xs font-mono text-muted-foreground">
-                            {row.username ? (
-                              <span>
-                                {row.username}
-                                {row.password && " : ••••"}
-                              </span>
-                            ) : (
-                              "—"
-                            )}
+                            {row.username || "—"}
                           </TableCell>
                           <TableCell className="p-1 min-w-[160px]">
                             <ServiceTypeCombobox

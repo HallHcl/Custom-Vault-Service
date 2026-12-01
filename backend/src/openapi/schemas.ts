@@ -244,8 +244,6 @@ export const ServerSchema = z
     access_port: z.number().int().nullable(),
     access_path: z.string().nullable(),
     username: z.string().nullable(),
-    password: z.string().nullable(),
-    encrypted_password: z.string().nullable().optional(),
     cpu: z.string().nullable().optional(),
     memory: z.string().nullable().optional(),
     disk: z.string().nullable().optional(),
@@ -256,18 +254,6 @@ export const ServerSchema = z
 export const ServerDetailSchema = ServerSchema.extend({
   environment: EnvironmentRefWithProjectSchema,
 }).openapi("ServerDetail");
-
-export const CredentialReferenceSchema = z
-  .object({
-    id: z.string().uuid(),
-    server_id: z.string().uuid(),
-    label: z.string(),
-    reference_location: z.string(),
-    notes: z.string().nullable(),
-    created_at: z.string().datetime(),
-    applies_to_access_method: AccessMethodSchema.nullable(),
-  })
-  .openapi("CredentialReference");
 
 const VersionAuthorSchema = z.object({ id: z.string().uuid(), name: z.string() });
 

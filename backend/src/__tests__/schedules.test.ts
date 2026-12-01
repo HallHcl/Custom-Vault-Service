@@ -152,7 +152,6 @@ afterAll(async () => {
     await pool.query(`DELETE FROM schedules WHERE id = ANY($1::uuid[])`, [createdScheduleIds]);
   }
   if (createdServerIds.length > 0) {
-    await pool.query(`DELETE FROM credential_references WHERE server_id = ANY($1::uuid[])`, [createdServerIds]);
     await pool.query(`DELETE FROM servers WHERE id = ANY($1::uuid[])`, [createdServerIds]);
   }
   if (createdEnvironmentIds.length > 0) {

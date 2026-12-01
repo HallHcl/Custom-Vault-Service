@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ServerDetailPage from "./ServerDetailPage";
@@ -260,7 +260,7 @@ describe("ServerDetailPage", () => {
     });
   });
 
-  describe("password visibility and tech stack panel", () => {
+  describe("tech stack panel and clean layout", () => {
     it("shows empty state in Tech stack aside when server has no tech stack", async () => {
       mockGetByPath({
         server: ok({
@@ -275,41 +275,7 @@ describe("ServerDetailPage", () => {
       expect(screen.getByText("No tech stack recorded.")).toBeInTheDocument();
     });
 
-    it("renders encrypted hash badge for password and toggles plaintext on eye button click", async () => {
-      mockGetByPath({
-        server: ok({
-          ...SERVER_DETAIL,
-          password: "realSecretPassword123",
-          encrypted_password: "enc_8f4a1c02b9e67d4f",
-        }),
-      });
-
-      renderPage();
-
-      // Verify hash/ciphertext badge is displayed initially
-      expect(await screen.findByText("enc_8f4a1c02b9e67d4f")).toBeInTheDocument();
-      expect(screen.queryByText("realSecretPassword123")).not.toBeInTheDocument();
-
-      // CopyButton should be present
-      const copyButton = screen.getByRole("button", { name: /copy password/i });
-      expect(copyButton).toBeInTheDocument();
-
-      // Click Eye button to toggle plaintext
-      const toggleButton = screen.getByRole("button", { name: /show password/i });
-      fireEvent.click(toggleButton);
-
-      // Now plaintext is shown
-      expect(screen.getByText("realSecretPassword123")).toBeInTheDocument();
-      expect(screen.queryByText("enc_8f4a1c02b9e67d4f")).not.toBeInTheDocument();
-
-      // Click again to hide
-      fireEvent.click(screen.getByRole("button", { name: /hide password/i }));
-      expect(screen.getByText("enc_8f4a1c02b9e67d4f")).toBeInTheDocument();
-    });
-  });
-
-  describe("credential access logging and clean layout", () => {
-    it("does not render the redundant One-Click Remote Connection widget", async () => {
+    it("does not render password field or redundant One-Click Remote Connection widget", async () => {
       mockGetByPath({
         server: ok({
           ...SERVER_DETAIL,
@@ -323,49 +289,9 @@ describe("ServerDetailPage", () => {
       renderPage();
 
       expect(await screen.findByRole("heading", { name: SERVER_DETAIL.display_name, level: 1 })).toBeInTheDocument();
+      expect(screen.queryByText("Password")).not.toBeInTheDocument();
       expect(screen.queryByText("One-Click Remote Connection (SSH)")).not.toBeInTheDocument();
       expect(screen.queryByText("Remote Desktop Connection (RDP)")).not.toBeInTheDocument();
-    });
-
-    it("logs reveal_password and copy_password when viewing/copying password", async () => {
-      mockGetByPath({
-        server: ok({
-          ...SERVER_DETAIL,
-          password: "myVerySecretPassword",
-        }),
-      });
-
-      renderPage();
-
-      // Click copy password
-      const copyBtn = await screen.findByRole("button", { name: /copy password/i });
-      fireEvent.click(copyBtn);
-
-      await waitFor(() => {
-        expect(apiPostMock).toHaveBeenCalledWith("/servers/s1/access-log", {
-          action_type: "copy_password",
-        });
-      });
-
-      // Click eye button to reveal password
-      const eyeBtn = screen.getByRole("button", { name: /show password/i });
-      fireEvent.click(eyeBtn);
-
-      await waitFor(() => {
-        expect(apiPostMock).toHaveBeenCalledWith("/servers/s1/access-log", {
-          action_type: "reveal_password",
-        });
-      });
-    });
-
-    it("renders audit disclaimer note with link to audit trail", async () => {
-      mockGetByPath({});
-
-      renderPage();
-
-      expect(await screen.findByText(/all credential reveals and copies are recorded in the audit log/i)).toBeInTheDocument();
-      const link = screen.getByRole("link", { name: /view audit trail/i });
-      expect(link).toHaveAttribute("href", "/activity?entity_type=server&entity_id=s1");
     });
   });
 });

@@ -227,11 +227,8 @@ export async function updateEnvironment(
 }
 
 /**
- * Soft-deletes the environment and cascades to its servers and their
- * credential_references, all within one transaction:
+ * Soft-deletes the environment and cascades to its servers within one transaction:
  *  - servers are soft-deleted (and each gets its own activity_logs row)
- *  - credential_references are hard-deleted, since that table has no
- *    `deleted_at` column by design (no-soft-delete for credential refs).
  */
 export async function softDeleteEnvironment(
   id: string,
@@ -251,11 +248,6 @@ export async function softDeleteEnvironment(
     );
 
     for (const server of serversResult.rows) {
-      await tx.query(
-        `DELETE FROM credential_references WHERE server_id = $1`,
-        [server.id]
-      );
-
       const deletedServerResult = await tx.query<Server>(
         `UPDATE servers SET deleted_at = now()
          WHERE id = $1 AND deleted_at IS NULL

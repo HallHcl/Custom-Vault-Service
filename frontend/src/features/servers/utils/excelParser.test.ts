@@ -53,7 +53,7 @@ describe("excelParser", () => {
     expect(mappings[0].type).toBe("hostname");
     expect(mappings[1].type).toBe("ip_address");
     expect(mappings[2].type).toBe("username");
-    expect(mappings[3].type).toBe("password");
+    expect(mappings[3].type).toBe("ignore");
     expect(mappings[4].type).toBe("notes");
     expect(mappings[5].type).toBe("notes");
 
@@ -62,7 +62,6 @@ describe("excelParser", () => {
     expect(parsed[0].hostname).toBe("web-01");
     expect(parsed[0].ip_address).toBe("10.99.3.10");
     expect(parsed[0].username).toBe("root");
-    expect(parsed[0].password).toBe("pass123");
     expect(parsed[0].notes).toBe("Spec: cpu 4 ram 8 sda: 500G\nOS: Ubuntu 22.04");
     expect(parsed[0].isValid).toBe(true);
   });

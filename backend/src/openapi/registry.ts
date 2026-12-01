@@ -5,7 +5,6 @@ import {
   ClientListResponseSchema,
   ClientSchema,
   CreateVersionResultSchema,
-  CredentialReferenceSchema,
   EnvironmentDetailSchema,
   EnvironmentListResponseSchema,
   EnvironmentSchema,
@@ -47,10 +46,6 @@ import { createProjectSchema, updateProjectSchema } from "../validators/projects
 import { addProjectPersonSchema } from "../validators/projectPeople.validator";
 import { createEnvironmentSchema, updateEnvironmentSchema } from "../validators/environments.validator";
 import { createServerSchema, logServerAccessSchema, updateServerSchema } from "../validators/servers.validator";
-import {
-  createCredentialReferenceSchema,
-  updateCredentialReferenceSchema,
-} from "../validators/credentialReferences.validator";
 import {
   createResourceSchema,
   createResourceVersionSchema,
@@ -630,74 +625,6 @@ registry.registerPath({
   security: bearerAuth,
   request: { params: IdParam },
   responses: { 200: ok("Server restored", ServerSchema), ...errors(401, 403, 404, 409) },
-});
-
-// ---------------------------------------------------------------------------
-// CredentialReferences (nested under /api/servers/:serverId + top-level /api/credential-references/:id)
-// ---------------------------------------------------------------------------
-
-registry.registerPath({
-  method: "get",
-  path: "/api/servers/{serverId}/credential-references",
-  tags: ["CredentialReferences"],
-  operationId: "listServerCredentialReferences",
-  summary: "List credential references for a server",
-  security: bearerAuth,
-  request: { params: z.object({ serverId: z.string().uuid() }) },
-  responses: {
-    200: ok("Credential references", z.array(CredentialReferenceSchema)),
-    ...errors(401, 404),
-  },
-});
-
-registry.registerPath({
-  method: "post",
-  path: "/api/servers/{serverId}/credential-references",
-  tags: ["CredentialReferences"],
-  operationId: "createServerCredentialReference",
-  summary: "Create a credential reference for a server (admin or member)",
-  security: bearerAuth,
-  request: {
-    params: z.object({ serverId: z.string().uuid() }),
-    body: { required: true, ...json(createCredentialReferenceSchema.omit({ server_id: true })) },
-  },
-  responses: {
-    201: ok("Credential reference created", CredentialReferenceSchema),
-    ...errors(400, 401, 403, 404),
-  },
-});
-
-registry.registerPath({
-  method: "get",
-  path: "/api/credential-references/{id}",
-  tags: ["CredentialReferences"],
-  operationId: "getCredentialReferenceById",
-  summary: "Get a credential reference by id",
-  security: bearerAuth,
-  request: { params: IdParam },
-  responses: { 200: ok("Credential reference", CredentialReferenceSchema), ...errors(401, 404) },
-});
-
-registry.registerPath({
-  method: "patch",
-  path: "/api/credential-references/{id}",
-  tags: ["CredentialReferences"],
-  operationId: "updateCredentialReference",
-  summary: "Update a credential reference (admin or member)",
-  security: bearerAuth,
-  request: { params: IdParam, body: { required: true, ...json(updateCredentialReferenceSchema) } },
-  responses: { 200: ok("Credential reference updated", CredentialReferenceSchema), ...errors(400, 401, 404) },
-});
-
-registry.registerPath({
-  method: "delete",
-  path: "/api/credential-references/{id}",
-  tags: ["CredentialReferences"],
-  operationId: "deleteCredentialReference",
-  summary: "Hard-delete a credential reference (admin only; no soft delete / restore for this resource)",
-  security: bearerAuth,
-  request: { params: IdParam },
-  responses: { 200: ok("Credential reference deleted", CredentialReferenceSchema), ...errors(401, 403, 404) },
 });
 
 // ---------------------------------------------------------------------------

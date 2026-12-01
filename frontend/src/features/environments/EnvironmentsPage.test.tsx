@@ -283,11 +283,9 @@ describe("EnvironmentsPage", () => {
       fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
 
       expect(screen.getByText("Delete this environment?")).toBeInTheDocument();
-      // Must accurately describe the real cascade (soft-delete servers,
-      // hard-delete their credential references) — the opposite of Projects'
-      // "nothing cascades" copy.
+      // Must accurately describe the real cascade (soft-delete servers) —
+      // the opposite of Projects' "nothing cascades" copy.
       expect(screen.getByText(/soft-deletes all of its servers/i)).toBeInTheDocument();
-      expect(screen.getByText(/hard-deletes.*their stored credential references/i)).toBeInTheDocument();
       expect(deleteMock).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole("button", { name: "Delete" }));

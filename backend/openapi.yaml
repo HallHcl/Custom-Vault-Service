@@ -427,12 +427,6 @@ components:
         username:
           type: string
           nullable: true
-        password:
-          type: string
-          nullable: true
-        encrypted_password:
-          type: string
-          nullable: true
         cpu:
           type: string
           nullable: true
@@ -463,7 +457,6 @@ components:
         - access_port
         - access_path
         - username
-        - password
     ServiceType:
       type: string
       nullable: true
@@ -517,35 +510,6 @@ components:
                 - project
           required:
             - environment
-    CredentialReference:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        server_id:
-          type: string
-          format: uuid
-        label:
-          type: string
-        reference_location:
-          type: string
-        notes:
-          type: string
-          nullable: true
-        created_at:
-          type: string
-          format: date-time
-        applies_to_access_method:
-          $ref: "#/components/schemas/AccessMethod"
-      required:
-        - id
-        - server_id
-        - label
-        - reference_location
-        - notes
-        - created_at
-        - applies_to_access_method
     ResourceListResponse:
       type: object
       properties:
@@ -3012,8 +2976,6 @@ paths:
                   format: uri
                 username:
                   type: string
-                password:
-                  type: string
                 cpu:
                   type: string
                   maxLength: 100
@@ -3180,8 +3142,6 @@ paths:
                   type: string
                   format: uri
                 username:
-                  type: string
-                password:
                   type: string
                 cpu:
                   type: string
@@ -3389,249 +3349,6 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
           description: Conflict
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-  /api/servers/{serverId}/credential-references:
-    get:
-      tags:
-        - CredentialReferences
-      operationId: listServerCredentialReferences
-      summary: List credential references for a server
-      security:
-        - bearerAuth: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: serverId
-          in: path
-      responses:
-        "200":
-          description: Credential references
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/CredentialReference"
-        "401":
-          description: Not authenticated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-    post:
-      tags:
-        - CredentialReferences
-      operationId: createServerCredentialReference
-      summary: Create a credential reference for a server (admin or member)
-      security:
-        - bearerAuth: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: serverId
-          in: path
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                label:
-                  type: string
-                  minLength: 1
-                reference_location:
-                  type: string
-                  minLength: 1
-                applies_to_access_method:
-                  type: string
-                  enum:
-                    - ssh
-                    - rdp
-                    - telnet
-                    - web
-                    - other
-                notes:
-                  type: string
-              required:
-                - label
-                - reference_location
-      responses:
-        "201":
-          description: Credential reference created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CredentialReference"
-        "400":
-          description: Validation error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: Not authenticated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Insufficient permissions
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-  /api/credential-references/{id}:
-    get:
-      tags:
-        - CredentialReferences
-      operationId: getCredentialReferenceById
-      summary: Get a credential reference by id
-      security:
-        - bearerAuth: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: id
-          in: path
-      responses:
-        "200":
-          description: Credential reference
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CredentialReference"
-        "401":
-          description: Not authenticated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-    patch:
-      tags:
-        - CredentialReferences
-      operationId: updateCredentialReference
-      summary: Update a credential reference (admin or member)
-      security:
-        - bearerAuth: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: id
-          in: path
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                label:
-                  type: string
-                  minLength: 1
-                reference_location:
-                  type: string
-                  minLength: 1
-                applies_to_access_method:
-                  type: string
-                  enum:
-                    - ssh
-                    - rdp
-                    - telnet
-                    - web
-                    - other
-                notes:
-                  type: string
-      responses:
-        "200":
-          description: Credential reference updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CredentialReference"
-        "400":
-          description: Validation error
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "401":
-          description: Not authenticated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-    delete:
-      tags:
-        - CredentialReferences
-      operationId: deleteCredentialReference
-      summary: Hard-delete a credential reference (admin only; no soft delete /
-        restore for this resource)
-      security:
-        - bearerAuth: []
-      parameters:
-        - schema:
-            type: string
-            format: uuid
-          required: true
-          name: id
-          in: path
-      responses:
-        "200":
-          description: Credential reference deleted
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CredentialReference"
-        "401":
-          description: Not authenticated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Insufficient permissions
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "404":
-          description: Not found
           content:
             application/json:
               schema:

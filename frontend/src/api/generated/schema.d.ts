@@ -409,43 +409,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{serverId}/credential-references": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List credential references for a server */
-        get: operations["listServerCredentialReferences"];
-        put?: never;
-        /** Create a credential reference for a server (admin or member) */
-        post: operations["createServerCredentialReference"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/credential-references/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a credential reference by id */
-        get: operations["getCredentialReferenceById"];
-        put?: never;
-        post?: never;
-        /** Hard-delete a credential reference (admin only; no soft delete / restore for this resource) */
-        delete: operations["deleteCredentialReference"];
-        options?: never;
-        head?: never;
-        /** Update a credential reference (admin or member) */
-        patch: operations["updateCredentialReference"];
-        trace?: never;
-    };
     "/api/resources": {
         parameters: {
             query?: never;
@@ -1040,8 +1003,6 @@ export interface components {
             access_port: number | null;
             access_path: string | null;
             username: string | null;
-            password: string | null;
-            encrypted_password?: string | null;
             cpu?: string | null;
             memory?: string | null;
             disk?: string | null;
@@ -1062,18 +1023,6 @@ export interface components {
                     name: string;
                 };
             };
-        };
-        CredentialReference: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            server_id: string;
-            label: string;
-            reference_location: string;
-            notes: string | null;
-            /** Format: date-time */
-            created_at: string;
-            applies_to_access_method: components["schemas"]["AccessMethod"];
         };
         ResourceListResponse: {
             data: components["schemas"]["ResourceListItem"][];
@@ -2938,7 +2887,6 @@ export interface operations {
                     /** Format: uri */
                     monitoring_url?: string;
                     username?: string;
-                    password?: string;
                     cpu?: string;
                     memory?: string;
                     disk?: string;
@@ -3138,7 +3086,6 @@ export interface operations {
                     /** Format: uri */
                     monitoring_url?: string;
                     username?: string;
-                    password?: string;
                     cpu?: string | null;
                     memory?: string | null;
                     disk?: string | null;
@@ -3320,262 +3267,6 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    listServerCredentialReferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                serverId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Credential references */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CredentialReference"][];
-                };
-            };
-            /** @description Not authenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    createServerCredentialReference: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                serverId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    label: string;
-                    reference_location: string;
-                    /** @enum {string} */
-                    applies_to_access_method?: "ssh" | "rdp" | "telnet" | "web" | "other";
-                    notes?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Credential reference created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CredentialReference"];
-                };
-            };
-            /** @description Validation error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not authenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Insufficient permissions */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getCredentialReferenceById: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Credential reference */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CredentialReference"];
-                };
-            };
-            /** @description Not authenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    deleteCredentialReference: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Credential reference deleted */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CredentialReference"];
-                };
-            };
-            /** @description Not authenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Insufficient permissions */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    updateCredentialReference: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    label?: string;
-                    reference_location?: string;
-                    /** @enum {string} */
-                    applies_to_access_method?: "ssh" | "rdp" | "telnet" | "web" | "other";
-                    notes?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Credential reference updated */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CredentialReference"];
-                };
-            };
-            /** @description Validation error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not authenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Not found */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };

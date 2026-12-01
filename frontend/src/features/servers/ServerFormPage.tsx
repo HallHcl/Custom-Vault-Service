@@ -51,7 +51,6 @@ interface ServerInput {
   tech_stack?: string[];
   monitoring_url?: string;
   username?: string;
-  password?: string;
   cpu?: string | null;
   memory?: string | null;
   disk?: string | null;
@@ -73,7 +72,6 @@ interface FieldErrors {
   tech_stack?: string;
   monitoring_url?: string;
   username?: string;
-  password?: string;
   cpu?: string;
   memory?: string;
   disk?: string;
@@ -98,7 +96,6 @@ const EDITABLE_FIELDS = [
   "tech_stack",
   "monitoring_url",
   "username",
-  "password",
   "cpu",
   "memory",
   "disk",
@@ -120,7 +117,6 @@ const FIELD_DOM_ORDER: ReadonlyArray<{ key: keyof FieldErrors; elementId: string
   { key: "access_path", elementId: "access_path" },
   { key: "monitoring_url", elementId: "monitoring_url" },
   { key: "username", elementId: "username" },
-  { key: "password", elementId: "password" },
   { key: "cpu", elementId: "cpu" },
   { key: "memory", elementId: "memory" },
   { key: "disk", elementId: "disk" },
@@ -199,7 +195,6 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
   const [techStack, setTechStack] = useState((server?.tech_stack ?? []).join(", "));
   const [monitoringUrl, setMonitoringUrl] = useState(server?.monitoring_url ?? "");
   const [username, setUsername] = useState(server?.username ?? "");
-  const [password, setPassword] = useState(server?.password ?? "");
   const [cpu, setCpu] = useState(server?.cpu ?? "");
   const [memory, setMemory] = useState(server?.memory ?? "");
   const [disk, setDisk] = useState(server?.disk ?? "");
@@ -227,7 +222,6 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
     setTechStack((server.tech_stack ?? []).join(", "));
     setMonitoringUrl(server.monitoring_url ?? "");
     setUsername(server.username ?? "");
-    setPassword(server.password ?? "");
     setCpu(server.cpu ?? "");
     setMemory(server.memory ?? "");
     setDisk(server.disk ?? "");
@@ -268,7 +262,6 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
         .filter(Boolean),
       monitoring_url: monitoringUrl.trim() || undefined,
       username: username.trim() || undefined,
-      password: password.trim() || undefined,
       cpu: isEdit ? (cpu.trim() || null) : (cpu.trim() || undefined),
       memory: isEdit ? (memory.trim() || null) : (memory.trim() || undefined),
       disk: isEdit ? (disk.trim() || null) : (disk.trim() || undefined),
@@ -391,7 +384,6 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
       setTechStack((result.data.tech_stack ?? []).join(", "));
       setMonitoringUrl(result.data.monitoring_url ?? "");
       setUsername(result.data.username ?? "");
-      setPassword(result.data.password ?? "");
       setCpu(result.data.cpu ?? "");
       setMemory(result.data.memory ?? "");
       setDisk(result.data.disk ?? "");
@@ -602,43 +594,23 @@ export default function ServerFormPage({ mode: modeProp }: ServerFormPageProps) 
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <OptionalLabel htmlFor="username">Username</OptionalLabel>
-                <Input
-                  id="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  autoComplete="off"
-                  placeholder="e.g. root"
-                  aria-invalid={!!fieldErrors.username}
-                  aria-describedby={fieldErrors.username ? errorId("username") : undefined}
-                  className={cn(fieldErrors.username && INVALID_CONTROL)}
-                />
-                {fieldErrors.username && (
-                  <p id={errorId("username")} className="text-xs text-danger">
-                    {fieldErrors.username}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <OptionalLabel htmlFor="password">Password</OptionalLabel>
-                <Input
-                  id="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  aria-invalid={!!fieldErrors.password}
-                  aria-describedby={fieldErrors.password ? errorId("password") : undefined}
-                  className={cn(fieldErrors.password && INVALID_CONTROL)}
-                />
-                {fieldErrors.password && (
-                  <p id={errorId("password")} className="text-xs text-danger">
-                    {fieldErrors.password}
-                  </p>
-                )}
-              </div>
+            <div className="space-y-1">
+              <OptionalLabel htmlFor="username">Username</OptionalLabel>
+              <Input
+                id="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="off"
+                placeholder="e.g. root"
+                aria-invalid={!!fieldErrors.username}
+                aria-describedby={fieldErrors.username ? errorId("username") : undefined}
+                className={cn(fieldErrors.username && INVALID_CONTROL)}
+              />
+              {fieldErrors.username && (
+                <p id={errorId("username")} className="text-xs text-danger">
+                  {fieldErrors.username}
+                </p>
+              )}
             </div>
 
             {!isEdit && (

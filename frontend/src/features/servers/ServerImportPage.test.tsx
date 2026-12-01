@@ -165,7 +165,6 @@ describe("ServerImportPage", () => {
           display_name: "srv-prod-01",
           ip_address: "192.168.1.100",
           username: "root",
-          password: "123456",
           notes: "Spec: cpu 4 ram 8 sda : 500G",
         }),
       });
