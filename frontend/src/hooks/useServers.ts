@@ -13,6 +13,8 @@ export type ServerDetail = components["schemas"]["ServerDetail"] & { encrypted_p
 
 export interface ServerListFilterParams extends Partial<PaginationParams> {
   project_id?: string;
+  environment_id?: string;
+  service_type?: string;
 }
 
 // environmentId stays a separate positional arg (not folded into params),
@@ -25,14 +27,23 @@ export function useServers(
   projectId?: string
 ) {
   const effectiveProjectId = projectId || params.project_id;
+  const effectiveEnvironmentId = environmentId || params.environment_id;
   const query = useQuery({
-    queryKey: [KEY, { environmentId, projectId: effectiveProjectId, ...params }],
+    queryKey: [
+      KEY,
+      {
+        environmentId: effectiveEnvironmentId,
+        projectId: effectiveProjectId,
+        ...params,
+      },
+    ],
     queryFn: async () => {
       const result = await apiClient.GET("/api/servers", {
         params: {
           query: {
-            environment_id: environmentId,
+            environment_id: effectiveEnvironmentId,
             project_id: effectiveProjectId,
+            service_type: params.service_type,
             page: params.page,
             per_page: params.per_page,
             sort: params.sort as ServerSort | undefined,

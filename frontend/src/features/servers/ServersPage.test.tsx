@@ -139,6 +139,10 @@ describe("ServersPage", () => {
     toastMock.mockClear();
     navigateMock.mockClear();
     useAuthMock.mockReturnValue({ roles: ["member"], isLoading: false });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockResolvedValue(undefined) },
+      configurable: true,
+    });
   });
 
   it("renders project filter dropdown and passes selected project_id to API", async () => {
@@ -215,9 +219,58 @@ describe("ServersPage", () => {
     expect(screen.getByText("Application")).toBeInTheDocument();
     expect(screen.getByText("SSH")).toBeInTheDocument();
     expect(screen.getByText("web-01.internal:22")).toBeInTheDocument();
-    // ip_address (10.0.0.1) matches nothing shown elsewhere but differs from
-    // access_host, so it should appear as a secondary "IP:" line.
-    expect(screen.getByText("IP: 10.0.0.1")).toBeInTheDocument();
+    // Separate "IP: ..." secondary line and Specs & Stack column are intentionally omitted
+    expect(screen.queryByText(/IP: 10\.0\.0\.1/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Specs & Stack/)).not.toBeInTheDocument();
+
+    // Clicking Copy button copies SSH command without triggering row navigation
+    const copyBtn = screen.getByRole("button", { name: /copy ssh command/i });
+    fireEvent.click(copyBtn);
+    await waitFor(() => {
+      expect(toastMock).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "SSH command copied" })
+      );
+    });
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("renders environment and service type filters and passes them to API", async () => {
+    mockGetByPath({
+      servers: okResult([SAMPLE_SERVER]),
+      environments: okResult([SAMPLE_ENVIRONMENT]),
+      projects: okResult([SAMPLE_PROJECT]),
+    });
+    renderPage();
+
+    const envSelect = await screen.findByRole("combobox", { name: /filter by environment/i });
+    fireEvent.click(envSelect);
+    fireEvent.click(await screen.findByRole("option", { name: "Migration / Production" }));
+
+    await waitFor(() => {
+      expect(getMock).toHaveBeenCalledWith(
+        "/api/servers",
+        expect.objectContaining({
+          params: expect.objectContaining({
+            query: expect.objectContaining({ environment_id: "e1" }),
+          }),
+        })
+      );
+    });
+
+    const typeSelect = screen.getByRole("combobox", { name: /filter by service type/i });
+    fireEvent.click(typeSelect);
+    fireEvent.click(await screen.findByRole("option", { name: "Database" }));
+
+    await waitFor(() => {
+      expect(getMock).toHaveBeenCalledWith(
+        "/api/servers",
+        expect.objectContaining({
+          params: expect.objectContaining({
+            query: expect.objectContaining({ service_type: "database" }),
+          }),
+        })
+      );
+    });
   });
 
   it("shows a VPN badge next to the environment when vpn_resource_id is set, and omits it otherwise", async () => {

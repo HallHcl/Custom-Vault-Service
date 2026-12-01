@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ShieldCheck, FileSpreadsheet, RotateCcw } from "lucide-react";
+import { FileSpreadsheet, RotateCcw, ShieldCheck } from "lucide-react";
 import { RequireRole } from "@/components/auth/RequireRole";
+import { CopyButton } from "@/components/CopyButton";
 import { RowActions } from "@/components/RowActions";
 import { useHasRole } from "@/hooks/useHasRole";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -45,31 +46,19 @@ import {
   type ServerSort,
 } from "@/hooks/useServers";
 import { usePagination, type DeletedFilter, type SortOrder } from "@/hooks/usePagination";
+import {
+  ACCESS_METHOD_LABELS,
+  SERVICE_TYPE_LABELS,
+  accessTargetOf,
+  getAccessCopyValue,
+  recordServerAccess,
+} from "./serverDisplay";
 
 const SORT_OPTIONS: { value: ServerSort; label: string }[] = [
   { value: "display_name", label: "Display name" },
   { value: "created_at", label: "Created" },
   { value: "updated_at", label: "Updated" },
 ];
-
-const SERVICE_TYPE_LABELS: Record<string, string> = {
-  application: "Application",
-  database: "Database",
-  proxy: "Proxy",
-  monitoring: "Monitoring",
-  repository: "Repository",
-  metrics: "Metrics",
-  jump_host: "Jump host",
-  other: "Other",
-};
-
-const ACCESS_METHOD_LABELS: Record<string, string> = {
-  ssh: "SSH",
-  rdp: "RDP",
-  telnet: "Telnet",
-  web: "Web",
-  other: "Other",
-};
 
 export default function ServersPage() {
   useBreadcrumbs([HOME_SEGMENT, { label: "Servers" }]);
@@ -78,15 +67,50 @@ export default function ServersPage() {
   const canDelete = useHasRole(["admin"]);
   const pagination = usePagination({
     pageKey: "servers",
-    filterKeys: ["project_id"],
+    filterKeys: ["project_id", "environment_id", "service_type"],
     initialSort: "display_name",
     initialOrder: "asc",
   });
   const selectedProjectId = pagination.getParam("project_id") || "all";
+  const selectedEnvironmentId = pagination.getParam("environment_id") || "all";
+  const selectedServiceType = pagination.getParam("service_type") || "all";
+
+  const { data: environments = [] } = useEnvironments();
+  const environmentById = new Map(environments.map((e) => [e.id, e]));
+  const { data: projects = [] } = useProjects();
+  const projectNameById = new Map(projects.map((p) => [p.id, p.name]));
+
+  const filteredEnvironments =
+    selectedProjectId !== "all"
+      ? environments.filter((e) => e.project_id === selectedProjectId)
+      : environments;
 
   function handleProjectChange(val: string) {
+    const nextProjectId = val && val !== "all" ? val : undefined;
+    const currentEnv =
+      selectedEnvironmentId !== "all" ? environmentById.get(selectedEnvironmentId) : undefined;
+    const keepEnv =
+      !nextProjectId || (currentEnv && currentEnv.project_id === nextProjectId);
+
     pagination.setParams(
-      { project_id: val && val !== "all" ? val : undefined },
+      {
+        project_id: nextProjectId,
+        environment_id: keepEnv ? pagination.getParam("environment_id") || undefined : undefined,
+      },
+      { resetPage: true }
+    );
+  }
+
+  function handleEnvironmentChange(val: string) {
+    pagination.setParams(
+      { environment_id: val && val !== "all" ? val : undefined },
+      { resetPage: true }
+    );
+  }
+
+  function handleServiceTypeChange(val: string) {
+    pagination.setParams(
+      { service_type: val && val !== "all" ? val : undefined },
       { resetPage: true }
     );
   }
@@ -101,20 +125,9 @@ export default function ServersPage() {
   } = useServers(undefined, {
     ...pagination.params,
     project_id: selectedProjectId !== "all" ? selectedProjectId : undefined,
+    environment_id: selectedEnvironmentId !== "all" ? selectedEnvironmentId : undefined,
+    service_type: selectedServiceType !== "all" ? selectedServiceType : undefined,
   });
-
-  // The list endpoint returns bare environment_id per row (no nested
-  // environment name) — cross-reference the environment picker's own list to
-  // resolve a display name, same as EnvironmentsPage does for project_id ->
-  // project name. Keyed on the full environment object (not just name) so
-  // the table can also read vpn_resource_id for the VPN badge below, with no
-  // extra fetch beyond this already-existing useEnvironments() call.
-  const { data: environments = [] } = useEnvironments();
-  const environmentById = new Map(environments.map((e) => [e.id, e]));
-  // Environment names are just DEV/UAT/PROD, so the column is qualified with
-  // the parent project to stay unambiguous.
-  const { data: projects = [] } = useProjects();
-  const projectNameById = new Map(projects.map((p) => [p.id, p.name]));
 
   const totalPages = pageInfo?.total_pages ?? 1;
 
@@ -164,13 +177,17 @@ export default function ServersPage() {
     });
   }
 
+  const hasActiveSearchOrFilters = Boolean(
+    pagination.search ||
+      selectedProjectId !== "all" ||
+      selectedEnvironmentId !== "all" ||
+      selectedServiceType !== "all"
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader title="Servers" />
 
-      {/* Unified toolbar: search, filters, and the primary action share one
-          visually-bounded surface instead of floating as separate elements
-          (Phase A UX pattern, piloted on Clients). */}
       <Toolbar>
         <FilterBar>
           <Input
@@ -188,6 +205,39 @@ export default function ServersPage() {
               {projects.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
                   {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={selectedEnvironmentId} onValueChange={handleEnvironmentChange}>
+            <SelectTrigger className="w-44" aria-label="Filter by environment">
+              <SelectValue placeholder="All Environments" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Environments</SelectItem>
+              {filteredEnvironments.map((env) => {
+                const projName = projectNameById.get(env.project_id);
+                const label =
+                  selectedProjectId === "all" && projName
+                    ? `${projName} / ${env.name}`
+                    : env.name;
+                return (
+                  <SelectItem key={env.id} value={env.id}>
+                    {label}
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+          <Select value={selectedServiceType} onValueChange={handleServiceTypeChange}>
+            <SelectTrigger className="w-40" aria-label="Filter by service type">
+              <SelectValue placeholder="All Types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Types</SelectItem>
+              {Object.entries(SERVICE_TYPE_LABELS).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -220,7 +270,7 @@ export default function ServersPage() {
             value={pagination.deleted}
             onValueChange={(v) => pagination.setDeleted(v as DeletedFilter)}
           >
-            <SelectTrigger className="w-40" aria-label="Record status filter">
+            <SelectTrigger className="w-36" aria-label="Record status filter">
               <SelectValue placeholder="Record status" />
             </SelectTrigger>
             <SelectContent>
@@ -242,9 +292,6 @@ export default function ServersPage() {
           )}
         </FilterBar>
 
-        {/* Server create/update is admin+member (requireAnyRole), NOT
-            admin-only like Environments — verified against
-            backend/src/routes/servers.routes.ts. */}
         <RequireRole roles={["admin", "member"]}>
           <div className="flex items-center gap-2">
             <Button
@@ -258,7 +305,6 @@ export default function ServersPage() {
             <Button onClick={openCreateForm}>New server</Button>
           </div>
         </RequireRole>
-
       </Toolbar>
 
       {isLoading ? (
@@ -268,7 +314,11 @@ export default function ServersPage() {
       ) : servers.length === 0 ? (
         <EmptyState
           title="No servers found"
-          message={pagination.search || selectedProjectId !== "all" ? "Try a different search term or filter." : "No servers have been added yet."}
+          message={
+            hasActiveSearchOrFilters
+              ? "Try a different search term or filter."
+              : "No servers have been added yet."
+          }
         />
       ) : (
         <>
@@ -286,19 +336,19 @@ export default function ServersPage() {
               {servers.map((server) => {
                 const isDeleted = Boolean(server.deleted_at);
                 const environment = environmentById.get(server.environment_id);
-                // Only surface ip_address separately when it adds information —
-                // access_host is already the "how to reach it" value shown in
-                // the Connection column, and the two are frequently identical.
-                const showIp = server.ip_address && server.ip_address !== server.access_host;
+                const target = accessTargetOf(server);
+                const accessCopy = getAccessCopyValue(server);
+
                 const goToDetail = () => navigate(`/servers/${server.id}`);
                 return (
                   <TableRow
                     key={server.id}
-                    className={cn("group cursor-pointer", isDeleted && "[&_td]:text-muted-foreground")}
+                    className={cn(
+                      "group cursor-pointer",
+                      isDeleted && "[&_td]:text-muted-foreground"
+                    )}
                     role="button"
                     tabIndex={0}
-                    // Explicit aria-label so the row's accessible name doesn't
-                    // flatten in the nested Edit/Delete menu's own labels.
                     aria-label={`View ${server.display_name}`}
                     onClick={goToDetail}
                     onKeyDown={(e) => {
@@ -309,17 +359,18 @@ export default function ServersPage() {
                     }}
                   >
                     <TableCell className="font-medium">
-                      {/* Avatar sits beside the whole name block (not inside
-                          the title row) so the hostname subtext stays aligned
-                          under display_name rather than under the avatar. */}
                       <div className="flex items-center gap-2">
                         <InitialsAvatar name={server.display_name} />
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            {server.display_name}
+                            <span>{server.display_name}</span>
                             {isDeleted && <Badge variant="neutral">Deleted</Badge>}
                           </div>
-                          <p className="text-xs text-muted-foreground">{server.hostname}</p>
+                          {server.hostname !== server.display_name && (
+                            <p className="text-xs font-normal text-muted-foreground">
+                              {server.hostname}
+                            </p>
+                          )}
                         </div>
                       </div>
                     </TableCell>
@@ -340,32 +391,40 @@ export default function ServersPage() {
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {server.service_type ? (SERVICE_TYPE_LABELS[server.service_type] ?? server.service_type) : "—"}
+                        {server.service_type
+                          ? (SERVICE_TYPE_LABELS[server.service_type] ?? server.service_type)
+                          : "—"}
                       </p>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="shrink-0">
-                          {server.access_method ? ACCESS_METHOD_LABELS[server.access_method] : "—"}
-                        </Badge>
-                        <span className="font-mono text-xs text-foreground">
-                          {server.access_host ||
-                            (server.username && (server.ip_address || server.hostname)
-                              ? `${server.username}@${server.ip_address || server.hostname}`
-                              : server.ip_address || server.hostname || "—")}
-                          {server.access_port ? `:${server.access_port}` : ""}
-                        </span>
-                      </div>
-                      {server.access_path && (
-                        <p
-                          className="max-w-[220px] truncate text-xs text-muted-foreground"
-                          title={server.access_path}
+                      {target ? (
+                        <div
+                          className="inline-flex items-center gap-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
                         >
-                          {server.access_path}
-                        </p>
-                      )}
-                      {showIp && (
-                        <p className="font-mono text-xs text-muted-foreground">IP: {server.ip_address}</p>
+                          {server.access_method && (
+                            <Badge variant="outline" className="shrink-0">
+                              {ACCESS_METHOD_LABELS[server.access_method] ?? server.access_method}
+                            </Badge>
+                          )}
+                          <span className="font-mono text-xs text-foreground">{target}</span>
+                          <CopyButton
+                            value={accessCopy.value}
+                            label={accessCopy.label}
+                            onCopy={() => {
+                              recordServerAccess(server.id, accessCopy.actionType);
+                              if (accessCopy.isCommand) {
+                                toast({
+                                  title: `${accessCopy.label} copied`,
+                                  description: accessCopy.value,
+                                });
+                              }
+                            }}
+                          />
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -376,16 +435,6 @@ export default function ServersPage() {
                       onClick={(e) => e.stopPropagation()}
                       onKeyDown={(e) => e.stopPropagation()}
                     >
-                      {/* Row actions idle at opacity-60 — dimmed but legible and fully
-                          operable everywhere, including touch, where there is no hover
-                          to reveal them with. Hover or keyboard focus anywhere in the
-                          row brings them to full opacity. Kept as opacity (not
-                          display/visibility) so the buttons stay in the tab order
-                          throughout. Still skipped on deleted rows, though decision
-                          #53's original reason is gone: the row no longer carries its
-                          own opacity-50 to compound with (deleted rows are marked with
-                          muted text plus a badge now), but Restore is a deleted row's
-                          only action and is deliberately left at full contrast. */}
                       <div
                         className={cn(
                           "inline-flex transition-opacity",
@@ -462,4 +511,3 @@ export default function ServersPage() {
     </div>
   );
 }
-
