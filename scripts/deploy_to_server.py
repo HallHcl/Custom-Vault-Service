@@ -210,7 +210,7 @@ def main():
         # 2. Build and restart containers using Docker Compose Production overlay
         deploy_cmd = (
             f"cd {REMOTE_DIR} && "
-            "export VITE_API_BASE_URL=http://192.168.1.85:4000/api && "
+            f"export VITE_API_BASE_URL=http://{SERVER_HOST}:4000/api && "
             "docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build"
         )
         
